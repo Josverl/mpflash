@@ -3,6 +3,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, Mock, patch
 
 import pytest
+from peewee import IntegrityError, SqliteDatabase
 from pytest_mock import MockerFixture
 
 from mpflash.custom import add_firmware, copy_firmware
@@ -172,17 +173,29 @@ class TestAddFirmware:
         assert result is True
         mock_save.assert_called_once()
 
-    def test_add_firmware_database_error(self, temp_source_file, sample_fw_info, mock_config, mocker: MockerFixture):
+    @pytest.mark.parametrize("error_type", [sqlite3.DatabaseError, IntegrityError])
+    @pytest.mark.parametrize("operation", ["select", "save"])
+    def test_add_firmware_database_error(
+        self,
+        temp_source_file: Path,
+        sample_fw_info: dict,
+        mock_config: MagicMock,
+        mock_db: MagicMock,
+        mocker: MockerFixture,
+        error_type: type[Exception],
+        operation: str,
+    ) -> None:
         """Test add_firmware with database error."""
         mocker.patch("mpflash.custom.copy_firmware", return_value=True)
         mocker.patch.object(
             Firmware,
-            "select",
-            side_effect=sqlite3.DatabaseError("DB Error"),
+            operation,
+            side_effect=error_type("DB Error"),
         )
 
-        with pytest.raises(MPFlashError, match="Failed to add firmware"):
+        with pytest.raises(MPFlashError, match="Failed to add firmware.*DB Error") as exc_info:
             add_firmware(temp_source_file, sample_fw_info)
+        assert isinstance(exc_info.value.__cause__, error_type)
 
     @pytest.mark.parametrize("custom_value", [True, False])
     def test_add_firmware_custom_query_logic(
@@ -347,6 +360,69 @@ class TestCopyFirmware:
 
 class TestIntegration:
     """Integration tests for the custom module functions."""
+
+    @pytest.mark.parametrize(
+        "stored_metadata,custom",
+        [
+            ({"custom": False}, False),
+            ({"custom": True, "port": ""}, False),
+            ({"custom": True, "custom_id": "old@branch"}, True),
+        ],
+    )
+    def test_force_updates_matching_primary_key(
+        self,
+        tmp_path: Path,
+        temp_source_file: Path,
+        sample_fw_info: dict,
+        db_mem: SqliteDatabase,
+        mocker: MockerFixture,
+        stored_metadata: dict,
+        custom: bool,
+    ) -> None:
+        fw_info = {**sample_fw_info, "custom": True, "custom_id": "esp32_generic@main", "build": 7}
+        stored_info = {**fw_info, **stored_metadata, "description": "Old firmware", "source": "old", "build": 0}
+        mocker.patch("mpflash.custom.config").firmware_folder = tmp_path / "firmware"
+        mocker.patch("mpflash.custom.add.database", db_mem)
+        destination = tmp_path / "firmware" / fw_info["firmware_file"]
+        destination.parent.mkdir(parents=True)
+        destination.write_bytes(b"old firmware")
+
+        with db_mem.atomic() as transaction:
+            Firmware.create(**stored_info)
+            assert add_firmware(temp_source_file, fw_info, force=True, custom=custom)
+            assert add_firmware(temp_source_file, fw_info, force=True, custom=custom)
+            matches = Firmware.select().where(
+                (Firmware.board_id == fw_info["board_id"])
+                & (Firmware.version == fw_info["version"])
+                & (Firmware.firmware_file == fw_info["firmware_file"])
+            )
+            assert matches.count() == 1
+            updated = matches.get()
+            assert updated.description == fw_info["description"]
+            assert updated.source == fw_info["source"]
+            assert updated.port == fw_info["port"]
+            assert updated.custom is True
+            assert updated.custom_id == fw_info["custom_id"]
+            assert updated.build == fw_info["build"]
+            assert destination.read_bytes() == temp_source_file.read_bytes()
+            transaction.rollback()
+
+    def test_force_preserves_other_firmware_files(
+        self,
+        tmp_path: Path,
+        temp_source_file: Path,
+        sample_fw_info: dict,
+        db_mem: SqliteDatabase,
+        mocker: MockerFixture,
+    ) -> None:
+        mocker.patch("mpflash.custom.config").firmware_folder = tmp_path / "firmware"
+        mocker.patch("mpflash.custom.add.database", db_mem)
+        with db_mem.atomic() as transaction:
+            other = Firmware.create(**{**sample_fw_info, "firmware_file": "esp32/other.bin"})
+            assert add_firmware(temp_source_file, sample_fw_info, force=True)
+            assert Firmware.get_by_id(other.get_id()).firmware_file == "esp32/other.bin"
+            assert Firmware.select().where(Firmware.board_id == sample_fw_info["board_id"]).count() == 2
+            transaction.rollback()
 
     def test_add_firmware_end_to_end(self, tmp_path, sample_fw_info, mocker: MockerFixture):
         """Test complete add_firmware workflow."""

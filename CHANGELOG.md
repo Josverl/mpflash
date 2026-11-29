@@ -8,6 +8,9 @@ All notable changes to mpflash are documented in this file.
 
 - `list --json` preserves escaped newlines and other metadata characters and no longer
   appends a progress table to JSON output (#127).
+- `add --force` matches existing firmware by its database primary key, updates its
+  metadata, and reports database errors as `MPFlashError` rather than an uncaught
+  Peewee traceback (#128).
 
 ### Added
 
