@@ -1,3 +1,4 @@
+import json
 from typing import List
 
 import pytest
@@ -29,7 +30,6 @@ pytestmark = pytest.mark.mpflash
 def test_mpflash_list(id, ex_code, args: List[str], mocker: MockerFixture):
     m_list_mcus = mocker.patch("mpflash.connected.list_mcus", return_value=[], autospec=True)
     m_show_mcus = mocker.patch("mpflash.list.show_mcus", return_value=None, autospec=True)
-    m_print = mocker.patch("mpflash.cli_list.print", return_value=None, autospec=True)
 
     runner = CliRunner()
     result = runner.invoke(cli_main.cli, args, standalone_mode=True)
@@ -37,9 +37,11 @@ def test_mpflash_list(id, ex_code, args: List[str], mocker: MockerFixture):
 
     m_list_mcus.assert_called_once()
     if "--json" in args:
-        m_print.assert_called_once()
+        assert json.loads(result.stdout) == []
     if "--no-progress" not in args and "--json" not in args:
         m_show_mcus.assert_called_once()
+    else:
+        m_show_mcus.assert_not_called()
 
 
 def test_mpflash_list_reset_family_specific_commands(mocker: MockerFixture):
@@ -84,3 +86,24 @@ def test_mpflash_list_returns_one_when_all_ignored(mocker: MockerFixture):
 
     assert result.exit_code == 0
     assert result.return_value == 1
+
+
+@pytest.mark.parametrize("no_progress", [False, True])
+def test_mpflash_list_json_preserves_metadata(mocker: MockerFixture, no_progress: bool) -> None:
+    metadata = {
+        "description": "source binding\nSHA256 " + "5" * 64 + '\t\r"quoted" \\path [bold] :smile:',
+    }
+    mcu = mocker.Mock()
+    mcu.toml = metadata
+    mcu.to_dict.return_value = {"toml": metadata}
+    mocker.patch("mpflash.connected.list_mcus", return_value=[mcu], autospec=True)
+    show_mcus = mocker.patch("mpflash.list.show_mcus", autospec=True)
+    args = ["list", "--json", "--no-reset"]
+    if no_progress:
+        args.append("--no-progress")
+
+    result = CliRunner().invoke(cli_main.cli, args)
+
+    assert result.exit_code == 0
+    assert json.loads(result.stdout) == [{"toml": metadata}]
+    show_mcus.assert_not_called()
