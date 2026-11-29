@@ -1,9 +1,7 @@
 import json
-import time
 from typing import List
 
 import rich_click as click
-from rich import print
 
 from .cli_group import cli
 from .logger import make_quiet
@@ -86,9 +84,9 @@ def cli_list_mcus(serial: List[str], ignore: List[str], bluetooth: bool, as_json
     # ignore boards that have the [mpflash] ignore flag set
     conn_mcus = [item for item in conn_mcus if not (item.toml.get("mpflash", {}).get("ignore", False))]
     if as_json:
-        print(json.dumps([mcu.to_dict() for mcu in conn_mcus], indent=4))
+        click.echo(json.dumps([mcu.to_dict() for mcu in conn_mcus], indent=4))
 
-    if progress:
+    if progress and not as_json:
         show_mcus(conn_mcus, refresh=False)
     if reset:
         for mcu in conn_mcus:

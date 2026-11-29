@@ -4,6 +4,11 @@ All notable changes to mpflash are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `list --json` preserves escaped newlines and other metadata characters and no longer
+  appends a progress table to JSON output (#127).
+
 ### Added
 
 - **PSOC Edge (`psoc-edge`) flashing** via the new `openocd` flash backend (`--method openocd`,
