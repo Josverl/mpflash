@@ -2,6 +2,7 @@ import sqlite3
 from pathlib import Path
 
 from loguru import logger as log
+from peewee import DatabaseError
 
 from mpflash.custom.naming import custom_fw_from_path
 from mpflash.db.models import Firmware, database
@@ -83,36 +84,31 @@ def add_firmware(
             log.error(f"Failed to copy {source} to {fw_filename}")
             return False
 
-        # check if the firmware already exists
-        if custom:
-            qry = Firmware.select().where(Firmware.custom_id == new_fw.custom_id)
-        else:
-            qry = Firmware.select().where(Firmware.board_id == new_fw.board_id)
-
-        qry = qry.where(
-            (Firmware.board_id == new_fw.board_id)
-            & (Firmware.version == new_fw.version)
-            & (Firmware.port == new_fw.port)
-            & (Firmware.custom == new_fw.custom)
-        )
-        existing_fw = qry.first()
-
         with database.atomic():
+            existing_fw = (
+                Firmware.select()
+                .where(
+                    (Firmware.board_id == new_fw.board_id)
+                    & (Firmware.version == new_fw.version)
+                    & (Firmware.firmware_file == new_fw.firmware_file)
+                )
+                .first()
+            )
             if existing_fw:
                 if not force:
                     log.warning(f"Firmware {existing_fw} already exists")
                     return False
                 # update the existing firmware
-                existing_fw.firmware_file = new_fw.firmware_file
+                existing_fw.port = new_fw.port
                 existing_fw.source = new_fw.source
                 existing_fw.description = new_fw.description
-                existing_fw.custom = custom
-                if custom:
-                    existing_fw.custom_id = new_fw.custom_id
+                existing_fw.build = new_fw.build
+                existing_fw.custom = new_fw.custom
+                existing_fw.custom_id = new_fw.custom_id
                 existing_fw.save()
             else:
                 new_fw.save(force_insert=True)
 
         return True
-    except sqlite3.DatabaseError as e:
+    except (sqlite3.DatabaseError, DatabaseError) as e:
         raise MPFlashError(f"Failed to add firmware {fw_info['firmware_file']}: {e}") from e
