@@ -73,6 +73,7 @@ test = [
     "mock>=4.0.3,<6.0.0",
     "tuna>=0.5.11",
     "pyinstrument>=5.1.0",
+    "pytest-codspeed>=5.1.0",
 ]
 # perf = [
 #     "scalene>=1.5.51",
