@@ -1,0 +1,41 @@
+name: CodSpeed
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+    # Allow CodSpeed to trigger backtest performance analysis on past commits
+    workflow_dispatch:
+
+permissions:
+    contents: read
+    id-token: write # OIDC authentication with CodSpeed
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    benchmarks:
+        name: Run benchmarks
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+
+            - name: Install the latest version of uv
+              uses: astral-sh/setup-uv@v7
+
+            - name: Set up Python
+              uses: actions/setup-python@v7
+              with:
+                  python-version: "3.12"
+
+            - name: Install mpflash & test dependencies
+              run: uv sync --extra test
+
+            - name: Run benchmarks
+              uses: CodSpeedHQ/action@v5
+              with:
+                  mode: simulation
+                  run: uv run pytest benchmarks --codspeed

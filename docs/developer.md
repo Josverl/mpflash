@@ -203,6 +203,25 @@ uv run coverage run -m pytest tests -m 'not basicgit'
 uv run coverage html          # output in htmlcov/
 ```
 
+### Running Benchmarks
+
+Performance benchmarks live in `benchmarks/` and use [pytest-codspeed](https://codspeed.io/docs/reference/pytest-codspeed).
+They run offline, against the reference database in `tests/data` and synthetic download pages, and cover:
+
+- board and firmware lookups in the database (`find_known_board`, `find_downloaded_firmware`, ...)
+- identifying a connected board from its `mpy_fw_info.py` output (`MPRemoteBoard.get_mcu_info`)
+- importing the board list and `firmware.jsonl` into the database
+- parsing the micropython.org download pages (`get_firmware_list`)
+
+```bash
+just bench
+# or
+uv run pytest benchmarks --codspeed
+```
+
+The [CodSpeed workflow](../.github/workflows/codspeed.yml) runs them on every pull request and on `main`,
+and CodSpeed reports performance changes on the pull request.
+
 ### Building the Package
 
 ```bash

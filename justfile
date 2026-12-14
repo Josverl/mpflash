@@ -17,6 +17,10 @@ init:
 test: 
   uv run pytest -v
 
+# run the performance benchmarks (measured by CodSpeed in CI)
+bench:
+  uv run pytest benchmarks --codspeed
+
 # create coverage report, build html report
 coverage:
   uv run pytest --cov --cov-report=term-missing
