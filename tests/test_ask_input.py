@@ -1,4 +1,3 @@
-from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock
 
 import mpflash.ask_input
@@ -7,6 +6,7 @@ from mpflash.ask_input import (
     _board_availability_notice,
     _split_board_variant,
     ask_missing_params,
+    ask_mp_version,
     ask_port_board_variant,
     ask_serialport,
     filter_matching_boards,
@@ -15,6 +15,38 @@ from mpflash.common import DownloadParams, FlashParams
 from pytest_mock import MockerFixture
 
 pytestmark = [pytest.mark.mpflash]
+
+
+@pytest.mark.parametrize("multi_select", [False, True])
+def test_version_prompt_preserves_release_filtering_and_order(multi_select, session_fx, mocker: MockerFixture):
+    versions = ["v1.24.1", "v9.99.0", "1.25.0", "v9.99.0-preview"]
+    mocker.patch("mpflash.ask_input.micropython_versions", return_value=versions)
+    completion = mocker.patch("mpflash.ask_input._ask_with_completion", return_value="v1.24.1")
+    selection = mocker.patch("mpflash.ask_input._ask_select", return_value=["1.25.0", "v1.24.1"])
+
+    result = ask_mp_version(multi_select, "download" if multi_select else "flash")
+
+    expected_choices = ["v9.99.0-preview", "1.25.0", "v1.24.1"]
+    if multi_select:
+        selection.assert_called_once_with(expected_choices, prompt="Version(s) to download?", multi_select=True)
+        assert result == ["1.25.0", "v1.24.1"]
+        completion.assert_not_called()
+    else:
+        completion.assert_called_once_with("Version(s) to flash?", expected_choices)
+        assert result == "v1.24.1"
+        selection.assert_not_called()
+
+
+@pytest.mark.parametrize("versions", [[], ["v9.99.0-preview"]])
+def test_version_prompt_does_not_need_database_for_preview_only(versions, mocker: MockerFixture):
+    mocker.patch("mpflash.ask_input.micropython_versions", return_value=versions)
+    versions_query = mocker.patch("mpflash.ask_input.known_versions")
+    completion = mocker.patch("mpflash.ask_input._ask_with_completion", return_value=None)
+
+    assert ask_mp_version(False, "flash") is None
+
+    completion.assert_called_once_with("Version(s) to flash?", versions)
+    versions_query.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -349,14 +381,9 @@ def test_board_availability_notice(
     mocker: MockerFixture,
 ):
     """Report availability across selected stable and preview releases."""
-    mocker.patch(
-        "mpflash.ask_input.get_known_boards_for_port",
-        return_value=[
-            SimpleNamespace(
-                board_id="NEW_BOARD-PREVIEW_VARIANT",
-                version="v2.0.0-preview",
-            )
-        ],
+    versions_query = mocker.patch(
+        "mpflash.ask_input.known_versions",
+        return_value=["v2.0.0-preview"],
     )
 
     notice = _board_availability_notice(
@@ -366,6 +393,10 @@ def test_board_availability_notice(
     )
 
     assert notice == expected
+    if requested_versions:
+        versions_query.assert_called_once_with("test", board_id="NEW_BOARD-PREVIEW_VARIANT")
+    else:
+        versions_query.assert_not_called()
 
 
 @pytest.mark.parametrize(

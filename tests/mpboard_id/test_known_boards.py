@@ -1,10 +1,44 @@
 import pytest
 
 from mpflash.db.models import Board
-from mpflash.mpboard_id import find_known_board, known_ports, known_stored_boards
+from mpflash.mpboard_id import (
+    find_known_board,
+    get_known_boards_for_port,
+    known_board_variants_dict,
+    known_ports,
+    known_stored_boards,
+)
 from mpflash.mpboard_id.known import best_matching_port, known_versions
 
 pytestmark = [pytest.mark.mpflash]
+
+
+@pytest.mark.parametrize(
+    "port, versions",
+    [
+        ("esp32", ["v1.24.1", "v1.25.0"]),
+        ("RP2", ["1.24.1"]),
+        ("esp%", []),
+        ("rp2", ["v9.99.0"]),
+    ],
+)
+def test_board_choices_match_full_models(port, versions, session_fx):
+    boards = get_known_boards_for_port(port, versions)
+    expected_choices = sorted({(f"{board.version} {board.board_id:<30} {board.description}", board.board_id) for board in boards})
+    expected_variants = {}
+    for board in sorted(boards, key=lambda board: board.board_id):
+        expected_variants.setdefault(board.board_id, board.variant or "")
+
+    assert known_stored_boards(port, versions) == expected_choices
+    assert list(known_board_variants_dict(port, versions).items()) == list(expected_variants.items())
+    assert all(isinstance(board, Board) for board in boards)
+
+
+@pytest.mark.parametrize("board_id", ["ESP32_GENERIC", "ESP32_GENERIC-SPIRAM", "esp32_generic", "missing", ""])
+def test_known_versions_filters_exact_board(board_id, session_fx):
+    expected = sorted({board.version for board in get_known_boards_for_port("esp32") if board.board_id == board_id})
+
+    assert known_versions("esp32", board_id=board_id) == expected
 
 
 def test_get_known_ports(session_fx):

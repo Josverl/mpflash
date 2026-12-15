@@ -17,7 +17,8 @@ from loguru import logger as log
 
 from .common import DownloadParams, FlashParams, ParamType
 from .config import config
-from .mpboard_id import get_known_boards_for_port, known_board_variants_dict, known_ports, known_stored_boards
+from .mpboard_id import known_board_variants_dict, known_ports, known_stored_boards
+from .mpboard_id.known import known_versions
 from .mpremoteboard import MPRemoteBoard
 from .versions import clean_version, micropython_versions
 
@@ -299,7 +300,7 @@ def _board_availability_notice(
     if not requested_versions:
         return ""
 
-    available_versions = {board.version for board in get_known_boards_for_port(port) if board.board_id == board_id}
+    available_versions = set(known_versions(port, board_id=board_id))
     matching_versions = [version for version in requested_versions if version in available_versions]
     if len(matching_versions) == len(requested_versions):
         return ""
@@ -488,7 +489,8 @@ def ask_mp_version(
 
     mp_versions: List[str] = micropython_versions()
     mp_versions.reverse()  # newest first
-    mp_versions = [v for v in mp_versions if "preview" in v or get_known_boards_for_port("stm32", [v])]
+    available_versions = set(known_versions("stm32")) if any("preview" not in v for v in mp_versions) else set()
+    mp_versions = [v for v in mp_versions if "preview" in v or clean_version(v) in available_versions]
 
     message = f"Version(s) to {action}?"
 
