@@ -213,6 +213,7 @@ They run offline, against the reference database in `tests/data` and synthetic d
 - importing the board list and `firmware.jsonl` into the database
 - parsing the micropython.org download pages (`get_firmware_list`)
 - preparing interactive version and board/variant prompts, with keyboard input and network access stubbed out
+- filtering autocomplete choices and generating highlighted matches for a 500-choice menu, without a terminal event loop
 
 ```bash
 just bench

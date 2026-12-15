@@ -34,3 +34,34 @@ def test_board_prompt(benchmark, board_db, monkeypatch, multi_select):
     )
     expected_boards = ["ESP32_GENERIC", "ESP32_GENERIC-SPIRAM"] if multi_select else ["ESP32_GENERIC"]
     assert result == ("esp32", expected_boards, "")
+
+
+@pytest.mark.parametrize("text, expected_count", [("board", 500), ("0499", 1)], ids=["many_matches", "filtered"])
+def test_autocomplete_filter(benchmark, monkeypatch, text, expected_count):
+    from prompt_toolkit.application import Application, create_app_session
+    from prompt_toolkit.completion import CompleteEvent
+    from prompt_toolkit.document import Document
+    from prompt_toolkit.input import DummyInput
+    from prompt_toolkit.output import DummyOutput
+
+    completers = []
+
+    def run(application, **kwargs):
+        completers.append(application.current_buffer.completer)
+        return "BOARD_0000_GENERIC"
+
+    monkeypatch.setattr(Application, "run", run)
+    choices = [f"BOARD_{i:04d}_GENERIC" for i in range(500)]
+    with create_app_session(input=DummyInput(), output=DummyOutput()):
+        ask_input._ask_with_completion("Board?", choices)
+
+    document = Document(text)
+    event = CompleteEvent(text_inserted=True)
+    completer = completers[0]
+
+    def complete():
+        return list(completer.get_completions(document, event))
+
+    completions = benchmark(complete)
+    assert len(completions) == expected_count
+    assert completions[-1].text == "BOARD_0499_GENERIC"

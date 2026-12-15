@@ -4,6 +4,7 @@ import mpflash.ask_input
 import pytest
 from mpflash.ask_input import (
     _board_availability_notice,
+    _make_completer,
     _split_board_variant,
     ask_missing_params,
     ask_mp_version,
@@ -15,6 +16,43 @@ from mpflash.common import DownloadParams, FlashParams
 from pytest_mock import MockerFixture
 
 pytestmark = [pytest.mark.mpflash]
+
+
+@pytest.mark.parametrize(
+    "text, cursor",
+    [("", 0), ("gEn", 3), ("GEN ignored", 3), ("A&B", 3), ("<", 1), ("\u0130", 1), ("line", 4), ("missing", 7)],
+)
+def test_literal_completions_preserve_questionary_rendering(text, cursor):
+    from prompt_toolkit.completion import CompleteEvent
+    from prompt_toolkit.document import Document
+    from prompt_toolkit.formatted_text import HTML
+    from questionary.prompts.autocomplete import WordCompleter
+
+    choices = ["ESP32_GENERIC", "GENERIC-A&B", '<GENERIC> "quoted"', "\u0130_BOARD", "", "LINE\r\nBREAK"]
+    meta = {"ESP32_GENERIC": "flash (.bin)", "GENERIC-A&B": "A&B <vendor>", "LINE\r\nBREAK": "line\r\nbreak"}
+    expected = WordCompleter(
+        choices,
+        meta_information={choice: HTML("<text>{}</text>").format(value) for choice, value in meta.items()},
+    )
+    actual = _make_completer(choices, meta)
+    document = Document(text, cursor_position=cursor)
+    event = CompleteEvent(text_inserted=True)
+    original = list(expected.get_completions(document, event))
+    optimized = list(actual.get_completions(document, event))
+
+    assert len(optimized) == len(original)
+    for before, after in zip(original, optimized):
+        assert after.text == before.text
+        assert after.start_position == before.start_position
+        assert after.display == before.display
+        assert after.display_meta == before.display_meta
+        assert after.style == before.style
+        assert after.selected_style == before.selected_style
+
+
+def test_autocomplete_still_rejects_empty_choices():
+    with pytest.raises(ValueError, match="No choices"):
+        mpflash.ask_input._ask_with_completion("Board?", [])
 
 
 @pytest.mark.parametrize("multi_select", [False, True])

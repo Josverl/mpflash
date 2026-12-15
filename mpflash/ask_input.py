@@ -11,7 +11,8 @@ A Rich tree is printed before the board prompt to show the hierarchy visually.
 from the variant part of ``board_id = board[-variant]``.
 """
 
-from typing import Dict, List, Optional, Sequence, Tuple, Union
+from collections.abc import Iterator
+from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Tuple, Union
 
 from loguru import logger as log
 
@@ -21,6 +22,9 @@ from .mpboard_id import known_board_variants_dict, known_ports, known_stored_boa
 from .mpboard_id.known import known_versions
 from .mpremoteboard import MPRemoteBoard
 from .versions import clean_version, micropython_versions
+
+if TYPE_CHECKING:
+    from prompt_toolkit.completion import Completer
 
 # ---------------------------------------------------------------------------
 # High-contrast questionary style
@@ -63,6 +67,43 @@ def _mpflash_style():
 # ---------------------------------------------------------------------------
 
 
+def _make_completer(choices: list[str], meta: dict[str, str] | None = None) -> "Completer":
+    """Build literal completions without parsing HTML for every matching choice."""
+    from prompt_toolkit.completion import CompleteEvent, Completer, Completion
+    from prompt_toolkit.document import Document
+    from prompt_toolkit.formatted_text import StyleAndTextTuples
+
+    lowered_choices = [(choice, choice.lower()) for choice in choices]
+    metadata: dict[str, StyleAndTextTuples] = {
+        choice: [("class:text", text.replace("\r\n", "\n").replace("\r", "\n"))] if text else [] for choice, text in (meta or {}).items()
+    }
+
+    class LiteralCompleter(Completer):
+        def get_completions(self, document: Document, complete_event: CompleteEvent) -> Iterator[Completion]:
+            text = document.text_before_cursor.lower()
+            for choice, lowered in lowered_choices:
+                index = lowered.find(text)
+                if index < 0:
+                    continue
+                end = index + len(text)
+                display: StyleAndTextTuples = []
+                for style, fragment in (("", choice[:index]), ("class:b,u", choice[index:end]), ("", choice[end:])):
+                    if fragment:
+                        if "\r" in fragment:
+                            fragment = fragment.replace("\r\n", "\n").replace("\r", "\n")
+                        display.append((style, fragment))
+                yield Completion(
+                    choice,
+                    start_position=-len(choice),
+                    display=display,
+                    display_meta=metadata.get(choice),
+                    style="class:answer",
+                    selected_style="class:selected",
+                )
+
+    return LiteralCompleter()
+
+
 def _ask_with_completion(
     prompt: str,
     completion,
@@ -73,10 +114,13 @@ def _ask_with_completion(
     import questionary
 
     choices = list(completion.keys()) if isinstance(completion, dict) else list(completion)
+    if not choices:
+        raise ValueError("No choices is given, you should use Text question.")
 
     q = questionary.autocomplete(
         prompt,
         choices=choices,
+        completer=_make_completer(choices, meta),
         match_middle=True,
         complete_while_typing=True,
         meta_information=meta,
