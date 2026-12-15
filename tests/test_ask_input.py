@@ -5,6 +5,7 @@ import pytest
 from mpflash.ask_input import (
     _board_availability_notice,
     _make_completer,
+    _port_meta,
     _split_board_variant,
     ask_missing_params,
     ask_mp_version,
@@ -53,6 +54,18 @@ def test_literal_completions_preserve_questionary_rendering(text, cursor):
 def test_autocomplete_still_rejects_empty_choices():
     with pytest.raises(ValueError, match="No choices"):
         mpflash.ask_input._ask_with_completion("Board?", [])
+
+
+@pytest.mark.parametrize("ports", [["esp32", "custom-port"], []])
+def test_port_metadata_reuses_supplied_choices(ports, mocker: MockerFixture):
+    query = mocker.patch("mpflash.mpboard_id.known_ports", return_value=ports)
+    expected = _port_meta()
+    query.assert_called_once_with()
+    query.reset_mock()
+
+    assert _port_meta(ports) == expected
+
+    query.assert_not_called()
 
 
 @pytest.mark.parametrize("multi_select", [False, True])

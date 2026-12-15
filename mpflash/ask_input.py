@@ -391,7 +391,7 @@ def ask_port_board_variant(
         log.warning("No known ports found in database.")
         return None, None, None
 
-    port_meta = _port_meta()
+    port_meta = _port_meta(ports)
     port = _ask_with_completion(
         f"Port to {action}?",
         ports,
@@ -597,8 +597,8 @@ def ask_serialport(
 # ---------------------------------------------------------------------------
 
 
-def _port_meta() -> Dict[str, str]:
-    """Build a meta-information dict describing each port's flash/download support."""
+def _port_meta(ports: Sequence[str] | None = None) -> Dict[str, str]:
+    """Build port support hints, reusing an existing port list when supplied."""
     from .common import PORT_FWTYPES, SA_PORTS
     from .mpboard_id import known_ports
 
@@ -609,7 +609,7 @@ def _port_meta() -> Dict[str, str]:
     for port in SA_PORTS:
         meta[port] = "n/a"
     try:
-        for port in known_ports():
+        for port in known_ports() if ports is None else ports:
             if port not in meta:
                 meta[port] = "not yet supported"
     except Exception:
