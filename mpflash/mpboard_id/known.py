@@ -4,7 +4,12 @@ Board records are sourced from the MicroPython repository and imported into the
 ``boards`` table, which is used for board/port resolution during flashing.
 """
 
-from typing import List, Optional, Tuple
+from __future__ import annotations
+
+from collections.abc import Iterable
+from typing import List, Optional, Tuple, cast
+
+from peewee import ModelSelect
 
 from mpflash.errors import MPFlashError
 from mpflash.logger import log
@@ -33,7 +38,8 @@ def known_ports(version: str = "") -> list[str]:
     # ORM query (respects the currently bound database) rather than raw SQL on the
     # module-level connection, so it stays consistent with the other query helpers.
     qry = Board.select(Board.port).distinct().where(Board.version**version).order_by(Board.port)
-    return [row.port for row in qry]
+    rows = cast(Iterable[tuple[str]], qry.tuples())
+    return [port for (port,) in rows]
 
 
 def best_matching_port(
@@ -55,27 +61,34 @@ def best_matching_port(
     return max(prefixes, key=len) if prefixes else None
 
 
-def known_versions(port: str = "") -> list[str]:
-    """Return a list of known versions for a given port."""
+def known_versions(port: str = "", *, board_id: str | None = None) -> list[str]:
+    """Return known versions, optionally restricted to a port and board."""
     _ensure_database()
     port = port.strip() if port else "%%"
     qry = Board.select(Board.version).distinct().where(Board.port**port).order_by(Board.version)
-    return [row.version for row in qry]
+    if board_id is not None:
+        qry = qry.where(Board.board_id == board_id)
+    rows = cast(Iterable[tuple[str]], qry.tuples())
+    return [version for (version,) in rows]
 
 
-def get_known_boards_for_port(port: str = "", versions: List[str] = []):
+def _known_boards_query(port: str, versions: list[str] | None = None) -> ModelSelect[Board]:
+    _ensure_database()
+    versions = [clean_version(v) for v in versions] if versions else []
+    qry = Board.select().where(Board.port**port)  # ** is LIKE in Peewee
+    if versions:
+        qry = qry.where(Board.version.in_(versions))
+    return qry
+
+
+def get_known_boards_for_port(port: str = "", versions: List[str] = []) -> list[Board]:
     """
     Returns a list of boards for the given port and version(s)
 
     port: The Micropython port to filter for
     versions:  Optional, The Micropython versions to filter for (actual versions required)
     """
-    _ensure_database()
-    versions = [clean_version(v) for v in versions] if versions else []
-    qry = Board.select().where(Board.port**port)  # ** is LIKE in Peewee
-    if versions:
-        qry = qry.where(Board.version.in_(versions))
-    return list(qry)
+    return list(_known_boards_query(port, versions))
 
 
 def known_stored_boards(port: str, versions: List[str] = []) -> List[Tuple[str, str]]:
@@ -85,13 +98,13 @@ def known_stored_boards(port: str, versions: List[str] = []) -> List[Tuple[str, 
     port : str : The Micropython port to filter for
     versions : List[str] : The Micropython versions to filter for (actual versions required)
     """
-    mp_boards = get_known_boards_for_port(port, versions)
+    qry = _known_boards_query(port, versions).select(Board.version, Board.board_id, Board.description)
 
-    boards = set({(f"{board.version} {board.board_id:<30} {board.description}", board.board_id) for board in mp_boards})
-    return sorted(list(boards))
+    rows = cast(Iterable[tuple[str, str, str]], qry.tuples())
+    return sorted({(f"{version} {board_id:<30} {description}", board_id) for version, board_id, description in rows})
 
 
-def known_board_variants_dict(port: str, versions: List[str] = []) -> dict:
+def known_board_variants_dict(port: str, versions: List[str] = []) -> dict[str, str]:
     """
     Build a ``{board_id: variant_hint}`` dict for all boards matching port+versions.
 
@@ -107,11 +120,12 @@ def known_board_variants_dict(port: str, versions: List[str] = []) -> dict:
     Returns:
         Ordered dict mapping board_id → variant hint string.
     """
-    mp_boards = get_known_boards_for_port(port, versions)
-    seen: dict = {}
-    for board in sorted(mp_boards, key=lambda b: b.board_id):
-        if board.board_id not in seen:
-            seen[board.board_id] = board.variant or ""
+    qry = _known_boards_query(port, versions).select(Board.board_id, Board.variant)
+    rows = cast(Iterable[tuple[str, str]], qry.tuples())
+    seen: dict[str, str] = {}
+    for board_id, variant in sorted(rows, key=lambda row: row[0]):
+        if board_id not in seen:
+            seen[board_id] = variant or ""
     return seen
 
 

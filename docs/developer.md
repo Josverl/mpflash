@@ -212,6 +212,7 @@ They run offline, against the reference database in `tests/data` and synthetic d
 - identifying a connected board from its `mpy_fw_info.py` output (`MPRemoteBoard.get_mcu_info`)
 - importing the board list and `firmware.jsonl` into the database
 - parsing the micropython.org download pages (`get_firmware_list`)
+- preparing interactive version and board/variant prompts, with keyboard input and network access stubbed out
 
 ```bash
 just bench
@@ -221,6 +222,27 @@ uv run pytest benchmarks --codspeed
 
 The [CodSpeed workflow](../.github/workflows/codspeed.yml) runs them on every pull request and on `main`,
 and CodSpeed reports performance changes on the pull request.
+
+For local wall-clock measurements without the CodSpeed CI runner:
+
+```bash
+uv run pytest benchmarks --codspeed --codspeed-mode=walltime -o addopts=''
+```
+
+This disables the default coverage options to avoid instrumentation overhead.
+Results are saved under `.codspeed/results_*.json`. Compare repeated baseline
+and candidate runs with the same interpreter, inputs, and dependencies, running
+them serially on an otherwise idle machine. Treat small wall-clock differences
+as noise until repeated measurements establish a regression or improvement.
+These benchmarks measure application work, not process startup, terminal
+rendering, user think time, or physical flashing.
+
+With the CodSpeed CLI and its simulation prerequisites installed, collect local
+CPU simulation profiles without uploading them:
+
+```bash
+codspeed run --mode simulation --skip-upload -- uv run pytest benchmarks --codspeed -o addopts=''
+```
 
 ### Building the Package
 
