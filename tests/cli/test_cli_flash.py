@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+
 from pathlib import Path
 from typing import List
 from unittest.mock import ANY, Mock
@@ -36,6 +38,62 @@ def fake_ask_missing_params(params: DownloadParams) -> DownloadParams:
 
 ##########################################################################################
 # flash
+
+
+@pytest.mark.parametrize("version", ["1.29.0", "1.30.0-preview"])
+@pytest.mark.parametrize("serial", ["COM99", "*"])
+def test_flash_imported_external_board(version, serial, session_fx, tmp_path, mocker: MockerFixture):
+    """Imported firmware can reach the writer without a board catalog entry."""
+    from mpflash.db.models import Board
+
+    board_id = "M5STACK_PAPERCOLOR"
+    assert not Board.select().where(Board.board_id == board_id).exists()
+    Firmware.delete().where(Firmware.board_id == board_id).execute()
+    firmware_file = tmp_path / f"{board_id}-{version}.bin"
+    firmware_file.write_bytes(b"custom firmware")
+    Firmware.create(
+        board_id=board_id,
+        version=f"v{version}",
+        port="esp32",
+        firmware_file=str(firmware_file),
+        custom=True,
+        custom_id=board_id,
+    )
+    mocker.patch("mpflash.cli_flash.filtered_comports", return_value=["COM99"])
+    writer = mocker.patch("mpflash.flash.flash_mcu", side_effect=lambda board, **kwargs: board)
+    mocker.patch.object(MPRemoteBoard, "get_board_info_toml")
+    mocker.patch.object(MPRemoteBoard, "set_board_info_toml")
+    mocker.patch("mpflash.list.show_mcus")
+    download = mocker.patch("mpflash.download.jid.ensure_firmware_downloaded_tasks")
+
+    result = CliRunner().invoke(
+        cli_main.cli,
+        [
+            "--no-interactive",
+            "flash",
+            "--custom",
+            "--board",
+            board_id,
+            "--port",
+            "esp32",
+            "--cpu",
+            "esp32s3",
+            "--serial",
+            serial,
+            "--version",
+            version,
+            "--method",
+            "esptool",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    writer.assert_called_once()
+    board = writer.call_args.args[0]
+    assert (board.board_id, board.port, board.cpu, board.serialport) == (board_id, "esp32", "esp32s3", "COM99")
+    assert writer.call_args.kwargs["fw_file"] == firmware_file
+    assert writer.call_args.kwargs["erase"] is False
+    download.assert_not_called()
 
 
 @pytest.mark.parametrize("serialport", ["COM99"])
@@ -236,7 +294,9 @@ def test_mpflash_uses_interactive_board_for_unresponsive_serial_port(
         ANY,
         serial_ports=["COM40"],
         board_id="ESP32_GENERIC_C2",
+        custom_firmware=False,
         port="esp32",
+        cpu=None,
     )
 
 
