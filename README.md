@@ -2,6 +2,7 @@
   [![pypi version](https://badgen.net/pypi/v/mpflash)](https://pypi.org/project/mpflash/)
   [![python versions](https://badgen.net/pypi/python/mpflash)](https://badgen.net/pypi/python/mpflash)
 [![Downloads](https://static.pepy.tech/badge/mpflash)](https://pepy.tech/project/mpflash)
+[![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/Josverl/mpflash?utm_source=badge)
 
 
 `mpflash` is a command-line tool for working with MicroPython firmware. It provides features to help you flash and update Micropython on one or more attached microcontrollers.

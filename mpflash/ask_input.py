@@ -11,15 +11,20 @@ A Rich tree is printed before the board prompt to show the hierarchy visually.
 from the variant part of ``board_id = board[-variant]``.
 """
 
-from typing import Dict, List, Optional, Sequence, Tuple, Union
+from collections.abc import Iterator
+from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Tuple, Union
 
 from loguru import logger as log
 
 from .common import DownloadParams, FlashParams, ParamType
 from .config import config
-from .mpboard_id import get_known_boards_for_port, known_board_variants_dict, known_ports, known_stored_boards
+from .mpboard_id import known_board_variants_dict, known_ports, known_stored_boards
+from .mpboard_id.known import known_versions
 from .mpremoteboard import MPRemoteBoard
 from .versions import clean_version, micropython_versions
+
+if TYPE_CHECKING:
+    from prompt_toolkit.completion import Completer
 
 # ---------------------------------------------------------------------------
 # High-contrast questionary style
@@ -62,6 +67,43 @@ def _mpflash_style():
 # ---------------------------------------------------------------------------
 
 
+def _make_completer(choices: list[str], meta: dict[str, str] | None = None) -> "Completer":
+    """Build literal completions without parsing HTML for every matching choice."""
+    from prompt_toolkit.completion import CompleteEvent, Completer, Completion
+    from prompt_toolkit.document import Document
+    from prompt_toolkit.formatted_text import StyleAndTextTuples
+
+    lowered_choices = [(choice, choice.lower()) for choice in choices]
+    metadata: dict[str, StyleAndTextTuples] = {
+        choice: [("class:text", text.replace("\r\n", "\n").replace("\r", "\n"))] if text else [] for choice, text in (meta or {}).items()
+    }
+
+    class LiteralCompleter(Completer):
+        def get_completions(self, document: Document, complete_event: CompleteEvent) -> Iterator[Completion]:
+            text = document.text_before_cursor.lower()
+            for choice, lowered in lowered_choices:
+                index = lowered.find(text)
+                if index < 0:
+                    continue
+                end = index + len(text)
+                display: StyleAndTextTuples = []
+                for style, fragment in (("", choice[:index]), ("class:b,u", choice[index:end]), ("", choice[end:])):
+                    if fragment:
+                        if "\r" in fragment:
+                            fragment = fragment.replace("\r\n", "\n").replace("\r", "\n")
+                        display.append((style, fragment))
+                yield Completion(
+                    choice,
+                    start_position=-len(choice),
+                    display=display,
+                    display_meta=metadata.get(choice),
+                    style="class:answer",
+                    selected_style="class:selected",
+                )
+
+    return LiteralCompleter()
+
+
 def _ask_with_completion(
     prompt: str,
     completion,
@@ -72,10 +114,13 @@ def _ask_with_completion(
     import questionary
 
     choices = list(completion.keys()) if isinstance(completion, dict) else list(completion)
+    if not choices:
+        raise ValueError("No choices is given, you should use Text question.")
 
     q = questionary.autocomplete(
         prompt,
         choices=choices,
+        completer=_make_completer(choices, meta),
         match_middle=True,
         complete_while_typing=True,
         meta_information=meta,
@@ -299,7 +344,7 @@ def _board_availability_notice(
     if not requested_versions:
         return ""
 
-    available_versions = {board.version for board in get_known_boards_for_port(port) if board.board_id == board_id}
+    available_versions = set(known_versions(port, board_id=board_id))
     matching_versions = [version for version in requested_versions if version in available_versions]
     if len(matching_versions) == len(requested_versions):
         return ""
@@ -346,7 +391,7 @@ def ask_port_board_variant(
         log.warning("No known ports found in database.")
         return None, None, None
 
-    port_meta = _port_meta()
+    port_meta = _port_meta(ports)
     port = _ask_with_completion(
         f"Port to {action}?",
         ports,
@@ -488,7 +533,8 @@ def ask_mp_version(
 
     mp_versions: List[str] = micropython_versions()
     mp_versions.reverse()  # newest first
-    mp_versions = [v for v in mp_versions if "preview" in v or get_known_boards_for_port("stm32", [v])]
+    available_versions = set(known_versions("stm32")) if any("preview" not in v for v in mp_versions) else set()
+    mp_versions = [v for v in mp_versions if "preview" in v or clean_version(v) in available_versions]
 
     message = f"Version(s) to {action}?"
 
@@ -551,8 +597,8 @@ def ask_serialport(
 # ---------------------------------------------------------------------------
 
 
-def _port_meta() -> Dict[str, str]:
-    """Build a meta-information dict describing each port's flash/download support."""
+def _port_meta(ports: Sequence[str] | None = None) -> Dict[str, str]:
+    """Build port support hints, reusing an existing port list when supplied."""
     from .common import PORT_FWTYPES, SA_PORTS
     from .mpboard_id import known_ports
 
@@ -563,7 +609,7 @@ def _port_meta() -> Dict[str, str]:
     for port in SA_PORTS:
         meta[port] = "n/a"
     try:
-        for port in known_ports():
+        for port in known_ports() if ports is None else ports:
             if port not in meta:
                 meta[port] = "not yet supported"
     except Exception:
