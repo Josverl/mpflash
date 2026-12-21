@@ -268,10 +268,10 @@ def flash_mcu(
     requested = _resolve_backend_name(method)
     target_override = kwargs.get("target_override")
 
-    if fw_file.suffix.lower() == ".uf2" and mcu.port not in UF2_PORTS:
+    if fw_file.suffix.lower() == ".uf2" and not mcu.port:
         raise MPFlashError(
             "Cannot determine a UF2-capable port for this device. "
-            "Use '--port <port>' (for example 'rp2', 'samd', or 'nrf') or specify '--board'."
+            f"Use '--port <port>' (for example {', '.join(sorted(UF2_PORTS))}) or specify '--board'."
         )
 
     # When the user explicitly provides a pyOCD target override, skip

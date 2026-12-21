@@ -388,11 +388,19 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
 
     def _create_direct_firmware_tasks(params: FlashParams, detected_boards: list[MPRemoteBoard]) -> FlashTaskList:
         """Create tasks for direct firmware without requiring a board database entry."""
+        from fnmatch import fnmatch
+
         comports = filtered_comports(
             ignore=params.ignore,
             include=params.serial,
             bluetooth=params.bluetooth,
         )
+        comports = [
+            serial
+            for serial in comports
+            if any(fnmatch(serial, pattern) for pattern in (params.serial or ["*"]))
+            and not any(fnmatch(serial, pattern) for pattern in params.ignore)
+        ]
         if not comports:
             serial_filter = ", ".join(params.serial)
             raise click.UsageError(f"No serial ports matched: {serial_filter}. Check the port name, or use '--serial *' to auto-detect.")
