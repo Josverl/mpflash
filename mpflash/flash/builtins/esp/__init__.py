@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Flash ESP32 and ESP8266 via the esptool Python API (esptool ≥ 5.0).
 
 This module uses ``esptool.cmds`` functions directly instead of building
@@ -86,6 +87,7 @@ def _log_esptool_cmd(
     *,
     compress: bool,
     erase: bool,
+    usb_bootloader: bool = False,
 ) -> None:
     """Log the esptool CLI equivalents so users can flash manually.
 
@@ -100,11 +102,13 @@ def _log_esptool_cmd(
         compress: Whether to show ``--compress`` or ``--no-compress``.
         erase: Whether to show the erase command.
     """
+    reset_flags = " --before no-reset --after watchdog-reset" if usb_bootloader else ""
     if erase:
-        log.info(f"  esptool --chip {chip} --port {serialport} erase_flash")
+        erase_flags = " --before no-reset --after no-reset" if usb_bootloader else ""
+        log.info(f"  esptool --chip {chip} --port {serialport}{erase_flags} erase_flash")
     compress_flag = "--compress" if compress else "--no-compress"
     log.info(
-        f"  esptool --chip {chip} --port {serialport} -b {baud_rate}"
+        f"  esptool --chip {chip} --port {serialport} -b {baud_rate}{reset_flags}"
         f" write_flash --flash_mode {flash_mode} --flash_size {flash_size}"
         f" {compress_flag} {start_addr} {fw_file}"
     )
@@ -120,6 +124,7 @@ def _attempt_flash(
     flash_size: str,
     *,
     erase: bool,
+    usb_bootloader: bool = False,
 ) -> None:
     """Perform a single flash attempt over a fresh serial connection.
 
@@ -140,12 +145,24 @@ def _attempt_flash(
     Raises:
         Exception: Any esptool error that occurs during the flash operation.
     """
-    _log_esptool_cmd(chip, mcu.serialport, baud_rate, start_addr, fw_file, flash_mode, flash_size, compress=True, erase=erase)
+    _log_esptool_cmd(
+        chip,
+        mcu.serialport,
+        baud_rate,
+        start_addr,
+        fw_file,
+        flash_mode,
+        flash_size,
+        compress=True,
+        erase=erase,
+        usb_bootloader=usb_bootloader,
+    )
 
     addr_data = [(int(start_addr, 16), str(fw_file))]
     write_kwargs = {"flash_mode": flash_mode, "flash_size": flash_size, "force": True}
 
-    with espcmds.detect_chip(port=mcu.serialport) as esp:
+    connect_mode = "no-reset" if usb_bootloader else "default-reset"
+    with espcmds.detect_chip(port=mcu.serialport, connect_mode=connect_mode) as esp:
         esp = espcmds.run_stub(esp)
         esp.change_baud(baud_rate)
 
@@ -158,10 +175,24 @@ def _attempt_flash(
             espcmds.write_flash(esp, addr_data, **write_kwargs, compress=True)  # type: ignore
         except FatalError as exc:
             log.warning(f"Compressed write failed ({exc}), retrying without compression...")
-            _log_esptool_cmd(chip, mcu.serialport, baud_rate, start_addr, fw_file, flash_mode, flash_size, compress=False, erase=False)
+            _log_esptool_cmd(
+                chip,
+                mcu.serialport,
+                baud_rate,
+                start_addr,
+                fw_file,
+                flash_mode,
+                flash_size,
+                compress=False,
+                erase=False,
+                usb_bootloader=usb_bootloader,
+            )
             espcmds.write_flash(esp, addr_data, **write_kwargs, no_compress=True)  # type: ignore
 
-        espcmds.reset_chip(esp)
+        if usb_bootloader:
+            espcmds.reset_chip(esp, "watchdog-reset")
+        else:
+            espcmds.reset_chip(esp)
 
 
 def flash_esp(
@@ -174,6 +205,7 @@ def flash_esp(
     retry_on_error: bool = True,
     retry_baud: int = _RETRY_BAUD,
     retry_flash_mode: FlashMode = "dio",
+    usb_bootloader: bool = False,
 ) -> Optional[MPRemoteBoard]:
     """Flash ESP32/ESP8266 firmware using the esptool Python API.
 
@@ -192,6 +224,8 @@ def flash_esp(
         retry_on_error: Retry with lower baud / different flash mode on failure.
         retry_baud: Baud rate to use for the retry attempt (default 115200).
         retry_flash_mode: SPI flash mode for the retry attempt (default ``"dio"``).
+        usb_bootloader: S3 already in native USB ROM mode; skip entry reset and
+            return via watchdog reset, allowing three seconds before REPL access.
 
     Returns:
         The updated ``MPRemoteBoard`` on success, ``None`` on failure.
@@ -213,20 +247,25 @@ def flash_esp(
     chip, start_addr, baud_rate = _chip_params(str(mcu.cpu))
 
     try:
-        _attempt_flash(mcu, chip, start_addr, baud_rate, fw_file, flash_mode, flash_size, erase=erase)
+        _attempt_flash(mcu, chip, start_addr, baud_rate, fw_file, flash_mode, flash_size, erase=erase, usb_bootloader=usb_bootloader)
     except Exception as first_exc:
         log.error(f"Failed to flash {mcu.board} on {mcu.serialport}: {first_exc}")
         if not retry_on_error:
             return None
         log.warning(f"Retrying at {retry_baud} baud with flash_mode={retry_flash_mode!r}...")
         try:
-            _attempt_flash(mcu, chip, start_addr, retry_baud, fw_file, retry_flash_mode, flash_size, erase=erase)
+            _attempt_flash(
+                mcu, chip, start_addr, retry_baud, fw_file, retry_flash_mode, flash_size, erase=erase, usb_bootloader=usb_bootloader
+            )
         except Exception as retry_exc:
             log.error(f"Retry also failed for {mcu.board} on {mcu.serialport}: {retry_exc}")
             return None
 
     log.info("Done flashing, board has been reset ...")
-    time.sleep(_DND_AFTER_FLASH)  # Magic reset time needed - give the board a moment to reset before trying to reconnect
-    mcu.wait_for_restart()
+    time.sleep(3 if usb_bootloader else _DND_AFTER_FLASH)
+    restarted = mcu.wait_for_restart()
+    if usb_bootloader and not restarted:
+        log.error(f"Firmware was written but ESP32-S3 did not return to MicroPython on {mcu.serialport}")
+        return None
     log.success(f"Flashed {mcu.serialport} to {mcu.board} {mcu.version}")
     return mcu

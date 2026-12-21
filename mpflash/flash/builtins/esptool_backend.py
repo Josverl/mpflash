@@ -1,7 +1,9 @@
+# SPDX-License-Identifier: MIT
 """ESP32 / ESP8266 esptool flash backend."""
 
 from __future__ import annotations
 
+import os
 import time
 from typing import Dict, Optional, Tuple
 
@@ -22,16 +24,25 @@ def _serial_devices() -> Dict[str, _USB_ID]:
     return {port.device.casefold(): (port.vid, port.pid, port.serial_number) for port in comports()}
 
 
-def _wait_for_native_usb_bootloader(previous: Dict[str, _USB_ID], timeout: float = 10) -> Optional[str]:
-    """Return the single Espressif port added or changed after bootloader entry."""
+def _wait_for_native_usb_bootloader(
+    previous: Dict[str, _USB_ID], timeout: float = 10, *, serial_number: str | None = None
+) -> Optional[str]:
+    """Return the changed Espressif port, optionally matching the S3's MAC serial."""
     from serial.tools.list_ports import comports
 
+    expected_serial = serial_number.replace(":", "").casefold()[:12] if serial_number else None
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         candidates = [
             port.device
             for port in comports()
-            if port.vid == _ESPRESSIF_USB_VID and previous.get(port.device.casefold()) != (port.vid, port.pid, port.serial_number)
+            if port.vid == _ESPRESSIF_USB_VID
+            and previous.get(port.device.casefold()) != (port.vid, port.pid, port.serial_number)
+            and (serial_number is None or os.name == "nt" or os.access(port.device, os.R_OK | os.W_OK))
+            and (
+                serial_number is None
+                or (port.pid == 0x1001 and expected_serial and (port.serial_number or "").replace(":", "").casefold() == expected_serial)
+            )
         ]
         if len(candidates) == 1:
             return candidates[0]
@@ -58,10 +69,19 @@ class EsptoolBackend(FlashBackend):
 
         from mpflash.flash.builtins.esp import flash_esp
 
-        if getattr(ctx.mcu, "vid", 0) == _ESPRESSIF_USB_VID and getattr(ctx.mcu, "pid", 0) != ESPLoader.USB_JTAG_SERIAL_PID:
+        native_s3 = ctx.mcu.cpu.replace("-", "").upper() == "ESP32S3" and ctx.mcu.vid == _ESPRESSIF_USB_VID
+        usb_bootloader = native_s3 and ctx.mcu.pid == ESPLoader.USB_JTAG_SERIAL_PID
+        bootloader = ctx.bootloader or BootloaderMethod.AUTO
+        if ctx.mcu.vid == _ESPRESSIF_USB_VID and ctx.mcu.pid != ESPLoader.USB_JTAG_SERIAL_PID and bootloader != BootloaderMethod.NONE:
             services = ctx.services or default_services
             previous = _serial_devices()
-            bootloader = ctx.bootloader or BootloaderMethod.AUTO
+            serial_number = ctx.mcu.serial_number if native_s3 else None
+            if native_s3 and not serial_number:
+                return FlashResult(
+                    success=False,
+                    backend=self.name,
+                    message=f"Cannot identify the selected ESP32-S3 USB serial on {ctx.mcu.serialport}",
+                )
             if not services.enter_bootloader(
                 ctx.mcu,
                 bootloader,
@@ -73,7 +93,7 @@ class EsptoolBackend(FlashBackend):
                     backend=self.name,
                     message=f"Failed to enter the ROM bootloader on {ctx.mcu.serialport}",
                 )
-            bootloader_port = _wait_for_native_usb_bootloader(previous)
+            bootloader_port = _wait_for_native_usb_bootloader(previous, serial_number=serial_number)
             if bootloader_port is None:
                 return FlashResult(
                     success=False,
@@ -81,6 +101,7 @@ class EsptoolBackend(FlashBackend):
                     message="Could not identify the re-enumerated Espressif USB bootloader",
                 )
             ctx.mcu.serialport = bootloader_port
+            usb_bootloader = native_s3
 
         # Pull only the keys the esp backend understands from options to avoid
         # smuggling unrelated kwargs through.
@@ -95,6 +116,8 @@ class EsptoolBackend(FlashBackend):
             )
             if k in ctx.options
         }
+        if usb_bootloader:
+            passthrough["usb_bootloader"] = True
         updated = flash_esp(ctx.mcu, fw_file=ctx.fw_file, erase=ctx.erase, **passthrough)
         return FlashResult(
             success=updated is not None,

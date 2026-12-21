@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 from pathlib import Path
 from unittest.mock import MagicMock, call, patch
 
@@ -115,6 +116,8 @@ def test_flash_esp_chips(mock_mcu, mock_esptool, port, cpu, expected_addr, expec
         force=True,
         compress=True,
     )
+    mock_esptool["loader"].hard_reset.assert_called_once_with()
+    mock_esptool["loader"].watchdog_reset.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
@@ -234,4 +237,28 @@ def test_flash_esp_no_retry(mock_mcu, mock_esptool):
     result = flash_esp(mock_mcu, Path("/path/to/firmware.bin"), erase=False, retry_on_error=False)
 
     assert result is None
+    mock_esptool["write"].assert_called_once()
+
+
+@pytest.mark.parametrize("retry", [False, True])
+def test_usb_bootloader_preserves_reset_strategy_on_retry(mock_mcu, mock_esptool, mocker, retry):
+    detect = mocker.patch("mpflash.flash.builtins.esp.espcmds.detect_chip")
+    detect.return_value.__enter__.return_value = mock_esptool["loader"]
+    reset = mocker.patch("mpflash.flash.builtins.esp.espcmds.reset_chip")
+    sleep = mocker.patch("mpflash.flash.builtins.esp.time.sleep")
+    if retry:
+        mock_esptool["write"].side_effect = [OSError("interrupted"), None]
+
+    assert flash_esp(mock_mcu, Path("firmware.bin"), erase=False, usb_bootloader=True) is mock_mcu
+
+    assert detect.call_args_list == [call(port=mock_mcu.serialport, connect_mode="no-reset")] * (2 if retry else 1)
+    reset.assert_called_once_with(mock_esptool["loader"], "watchdog-reset")
+    sleep.assert_called_once_with(3)
+
+
+def test_usb_bootloader_reports_failed_repl_return(mock_mcu, mock_esptool, mocker):
+    mocker.patch("mpflash.flash.builtins.esp.time.sleep")
+    mock_mcu.wait_for_restart.return_value = False
+
+    assert flash_esp(mock_mcu, Path("firmware.bin"), erase=False, usb_bootloader=True) is None
     mock_esptool["write"].assert_called_once()
