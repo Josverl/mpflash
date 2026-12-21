@@ -100,6 +100,22 @@ mpflash --dir "/path/to/custom/firmware" flash --board ESP32_GENERIC --serial CO
 
 The `--dir` option takes precedence over the `MPFLASH_FIRMWARE` environment variable.
 
+### Imported firmware for external boards
+
+A board absent from the bundled catalog can use already-imported custom
+firmware when its board ID, port, CPU, version, and serial target are explicit:
+
+```bash
+mpflash --dir "/path/to/custom/firmware" --no-interactive flash \
+  --custom --board M5STACK_PAPERCOLOR --port esp32 --cpu esp32s3 \
+  --version 1.30.0-preview --serial /dev/ttyACM0 --method esptool
+```
+
+The board keeps its external ID; no generic-board substitution is needed.
+The firmware must already be imported for that ID and version. Unknown boards
+without `--custom`, `--port`, or `--cpu` are rejected rather than guessing flash
+parameters. This does not bypass the board's normal bootloader-entry requirements.
+
 ## Selecting or ignoring specific serial ports
 
 You can use the `--serial` option to select a specific serial port(s) to flash,  
