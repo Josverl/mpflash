@@ -704,7 +704,7 @@ def test_flash_direct_file_infers_esp32_board_variant(mocker: MockerFixture, tmp
     task = m_flash.call_args.args[0][0]
     assert task.board.port == "esp32"
     assert task.board.board_id == "ESP32_GENERIC-SPIRAM"
-    assert task.firmware.firmware_file == str(firmware_path)
+    assert task.firmware.firmware_file == firmware_path.as_posix()
 
 
 @pytest.mark.parametrize(
@@ -741,7 +741,7 @@ def test_flash_direct_file_uses_clear_board_match(relative_path: str, board_id: 
     task = m_flash.call_args.args[0][0]
     assert task.board.board_id == board_id
     assert task.board.port == "esp32"
-    assert task.firmware.firmware_file == str(firmware_path)
+    assert task.firmware.firmware_file == firmware_path.as_posix()
 
 
 def test_flash_direct_file_prompts_for_unknown_board(mocker: MockerFixture, tmp_path: Path, session_fx):
@@ -798,7 +798,7 @@ def test_flash_direct_file_infers_board_from_symlink_name(mocker: MockerFixture,
     assert result.exit_code == 0, result.output
     assert ask.call_args.kwargs["ask_board"] is False
     assert m_flash.call_args.args[0][0].board.board_id == "ESP32_GENERIC_C6"
-    assert m_flash.call_args.args[0][0].firmware.firmware_file == str(firmware_path)
+    assert m_flash.call_args.args[0][0].firmware.firmware_file == firmware_path.as_posix()
 
 
 @pytest.mark.parametrize(
