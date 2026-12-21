@@ -114,9 +114,10 @@ def test_native_usb_flash_enters_bootloader_and_uses_new_port(mocker, tmp_path):
 
 
 @pytest.mark.parametrize("pid", [0x4001, 0x1001])
-def test_s3_native_usb_uses_watchdog_return(mocker, tmp_path, pid):
+@pytest.mark.parametrize("cpu", ["ESP32S3", "ESP32-S3", "ESP32-S3R8"])
+def test_s3_native_usb_uses_watchdog_return(mocker, tmp_path, pid, cpu):
     mcu = _mcu(serialport="COM17", vid=0x303A, pid=pid)
-    mcu.cpu = "ESP32S3"
+    mcu.cpu = cpu
     services = mocker.Mock()
     wait = mocker.patch("mpflash.flash.builtins.esptool_backend._wait_for_native_usb_bootloader", return_value="COM61")
     mocker.patch("mpflash.flash.builtins.esptool_backend._serial_devices", return_value={})

@@ -11,8 +11,9 @@ from mpflash.bootloader.builtins.mpy import enter_bootloader_mpy
 from mpflash.mpremoteboard import MPRemoteBoard
 
 
-def test_s3_detaches_usb_before_bootloader(mocker, monkeypatch):
-    mcu = mocker.Mock(spec=MPRemoteBoard, cpu="ESP32S3", vid=0x303A, pid=0x4001, serialport="COM17")
+@pytest.mark.parametrize("cpu", ["ESP32S3", "ESP32-S3", "ESP32-S3R8"])
+def test_s3_detaches_usb_before_bootloader(mocker, monkeypatch, cpu):
+    mcu = mocker.Mock(spec=MPRemoteBoard, cpu=cpu, vid=0x303A, pid=0x4001, serialport="COM17")
     mcu.run_command = mocker.Mock(return_value=(0, []))
 
     assert enter_bootloader_mpy(mcu)
