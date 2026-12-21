@@ -242,6 +242,16 @@ The supported `--bootloader` options are:
 
 For ESP32 and ESP8266 boards the `esptool` is used to flash the firmware, and this includes activating the bootloader.
 
+Espressif package names such as `ESP32-S3R8` and `ESP32-C3FH4X` resolve to
+the longest matching chip family known to the installed esptool version.
+
+For ESP32-S3 native USB (including S3R8), `auto`/`mpy` bootloader entry starts a clean REPL and
+detaches TinyUSB for 200 ms before entering ROM. mpflash matches the ROM port by USB
+serial, flashes without another entry reset, then uses a watchdog reset and
+waits three seconds before checking the REPL. This works around failed repeated
+USB bootloader entry; UART adapters keep their normal reset sequence.
+If MicroPython is already unresponsive, enter ROM with BOOT/RESET first.
+
 For PSOC Edge boards (e.g. `KIT_PSE84_AI`) the firmware is the `.zip` package from micropython.org
 (`.hex` + QSPI flash loader + SMIF layout). It is programmed over SWD through the on-board KitProg3 probe with
 the **Infineon build of OpenOCD** (stock OpenOCD has no PSOC Edge support), so no bootloader is needed:
