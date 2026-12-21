@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import contextlib
+import logging
 import sys
 from pathlib import Path
-from typing import List, Optional, Union
 
 import mpremoteboard as _core
 from mpremoteboard import (
@@ -30,6 +30,21 @@ ON_WSL2 = bool(sys.platform == "linux" and Path("/proc/version").exists() and "m
 # Keep these module attributes available to existing callers and monkeypatches.
 serial = _core.serial
 time = _core.time
+
+
+class _MPFlashLogHandler(logging.Handler):
+    """Forward the extracted package logger hierarchy to MPFlash."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            log.log(record.levelname, record.getMessage())
+        except Exception:
+            self.handleError(record)
+
+
+_mpremoteboard_stdlib = logging.getLogger("mpremoteboard")
+if not any(isinstance(handler, _MPFlashLogHandler) for handler in _mpremoteboard_stdlib.handlers):
+    _mpremoteboard_stdlib.addHandler(_MPFlashLogHandler())
 
 
 class MPRemoteBoard(_CoreMPRemoteBoard):
@@ -67,7 +82,7 @@ class MPRemoteBoard(_CoreMPRemoteBoard):
         timeout: int = DEFAULT_TIMEOUT,
         *,
         log_errors: bool = True,
-        resume: Optional[bool] = False,
+        resume: bool | None = False,
     ) -> None:
         """Read firmware metadata, retaining MPFlash's legacy reset default."""
         super().get_mcu_info(timeout, log_errors=log_errors, resume=resume)
@@ -77,7 +92,7 @@ class MPRemoteBoard(_CoreMPRemoteBoard):
         timeout: int = DEFAULT_TIMEOUT,
         *,
         log_errors: bool = True,
-        resume: Optional[bool] = True,
+        resume: bool | None = True,
     ) -> None:
         """Probe firmware metadata exactly once without facade retries."""
         _CoreMPRemoteBoard.get_mcu_info(self, timeout, log_errors=log_errors, resume=resume)
@@ -90,12 +105,12 @@ class MPRemoteBoard(_CoreMPRemoteBoard):
     @retry(stop=stop_after_attempt(RETRIES), wait=wait_fixed(2), reraise=True)
     def run_command(
         self,
-        cmd: Union[str, List[str]],
+        cmd: str | list[str],
         *,
         log_errors: bool = True,
         no_info: bool = False,
         timeout: int = 60,
-        resume: Optional[bool] = None,
+        resume: bool | None = None,
         **kwargs,
     ) -> tuple[int, list[str]]:
         """Run a command with the historical retry and reset behavior."""
@@ -112,7 +127,7 @@ class MPRemoteBoard(_CoreMPRemoteBoard):
     def mip_install(self, name: str) -> bool:
         return super().mip_install(name)
 
-    def _run(self, cmd: List[str], timeout: int, log_errors: bool, no_info: bool, **kwargs):
+    def _run(self, cmd: list[str], timeout: int, log_errors: bool, no_info: bool, **kwargs):
         """Keep the old module-level runner patch point working."""
         try:
             return run(cmd, timeout, log_errors, no_info, **kwargs)
@@ -128,8 +143,8 @@ class MPRemoteBoard(_CoreMPRemoteBoard):
 
     def wait_for_restart(self, timeout: int = 10) -> bool:
         """Wait for restart and preserve MPFlash's optional WSL2 reattachment."""
-        usbipd_executable: Optional[str] = None
-        usbipd_result: Optional[bool] = None
+        usbipd_executable: str | None = None
+        usbipd_result: bool | None = None
         if ON_WSL2:
             from mpflash.config import config
 

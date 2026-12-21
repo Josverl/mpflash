@@ -1,9 +1,9 @@
+import logging
 import sys
 from pathlib import Path
-from typing import List, Optional
+from unittest.mock import MagicMock
 
 import pytest
-from unittest.mock import MagicMock
 from pytest_mock import MockerFixture
 from serial.tools.list_ports_common import ListPortInfo
 
@@ -192,6 +192,23 @@ def test_mpremoteboard_run_resume_false(mocker: MockerFixture):
     mprb = MPRemoteBoard("COM20")
     mprb.run_command(["run", "mpy_fw_info.py"], resume=False)
     assert "resume" not in m_run.mock_calls[0].args[0]
+
+
+def test_mpremoteboard_timeout_returns_error_without_retry(mocker: MockerFixture):
+    m_run = mocker.patch("mpflash.mpremoteboard.run", side_effect=TimeoutError("timed out"))
+    mprb = MPRemoteBoard("COM20")
+
+    assert mprb.run_command(["exec", "pass"]) == (-1, [])
+    assert m_run.call_count == 1
+
+
+def test_mpremoteboard_forwards_mpremoteboard_logs(mocker: MockerFixture):
+    log_method = mocker.patch("mpflash.mpremoteboard.log.log")
+
+    logging.getLogger("mpremoteboard.runner").warning("board warning")
+
+    log_method.assert_called_once()
+    assert log_method.call_args.args == ("WARNING", "board warning")
 
 
 @pytest.mark.parametrize(
@@ -571,7 +588,7 @@ def test_mpy_fw_info_keeps_description(monkeypatch):
     ],
 )
 @pytest.mark.xfail(reason="Different error messages across platforms")
-def test_runner_run(id, cmd: List[str], ret_code: int, exception: Optional[Exception]):
+def test_runner_run(id, cmd: list[str], ret_code: int, exception: Exception | None):
     # Test the run function with different commands
     # and check the return code and output
 
@@ -584,4 +601,4 @@ def test_runner_run(id, cmd: List[str], ret_code: int, exception: Optional[Excep
         # timeout test behaves differently across platforms
         return
     assert ret == ret_code
-    assert isinstance(output, List)
+    assert isinstance(output, list)

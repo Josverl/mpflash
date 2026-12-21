@@ -9,7 +9,6 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import List, Optional, Union
 
 import serial.tools.list_ports
 
@@ -56,7 +55,7 @@ class MPRemoteBoard:
         self.firmware = {}
 
         self.connected = False
-        self.path: Optional[Path] = None
+        self.path: Path | None = None
         self.family = "unknown"
         self.description = ""
         self.version = ""
@@ -160,7 +159,7 @@ class MPRemoteBoard:
         return f"MPRemoteBoard({self.serialport}, {self.family} {self.port}, {self.board}{f'-{self.variant}' if self.variant else ''}, {self.version})"
 
     @staticmethod
-    def connected_comports(bluetooth: bool = False, description: bool = False) -> List[str]:
+    def connected_comports(bluetooth: bool = False, description: bool = False) -> list[str]:
         # TODO: rename to connected_comports
         """
         Get a list of connected comports.
@@ -217,7 +216,7 @@ class MPRemoteBoard:
         timeout: int = DEFAULT_TIMEOUT,
         *,
         log_errors: bool = True,
-        resume: Optional[bool] = True,
+        resume: bool | None = True,
     ) -> None:
         """
         Get MCU information from the connected board.
@@ -231,9 +230,14 @@ class MPRemoteBoard:
         - ConnectionError: If failed to get mcu_info for the serial port.
         """
 
+        probe_path: Path | None = None
         try:
+            probe_code = (HERE / "mpy_fw_info.py").read_text()
+            with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False) as wrapper:
+                wrapper.write(f"exec({probe_code!r}, {{}})\n")
+                probe_path = Path(wrapper.name)
             rc, result = self.run_command_once(
-                ["run", str(HERE / "mpy_fw_info.py")],
+                ["run", str(probe_path)],
                 no_info=True,
                 timeout=timeout,
                 resume=resume,
@@ -242,6 +246,13 @@ class MPRemoteBoard:
         except (TimeoutError, UnicodeDecodeError) as exc:
             self.connected = False
             raise ConnectionError(f"Failed to get mcu_info for {self.serialport}") from exc
+        except OSError as exc:
+            self.connected = False
+            raise ConnectionError(f"Failed to prepare mcu_info probe for {self.serialport}") from exc
+        finally:
+            if probe_path is not None:
+                with contextlib.suppress(OSError):
+                    probe_path.unlink()
         if rc not in (0, 1):  ## WORKAROUND - SUDDEN RETURN OF 1 on success
             self._log.debug(f"rc: {rc}, result: {result}")
             raise ConnectionError(f"Failed to get mcu_info for {self.serialport}")
@@ -293,11 +304,11 @@ class MPRemoteBoard:
     def _apply_board_info_toml(self) -> None:
         """Hook for applications to apply package-specific TOML metadata."""
 
-    def get_board_info_toml(self, timeout: int = DEFAULT_TIMEOUT, *, resume: Optional[bool] = True) -> None:
+    def get_board_info_toml(self, timeout: int = DEFAULT_TIMEOUT, *, resume: bool | None = True) -> None:
         """Read optional board metadata, allowing facade retry policies."""
         self.get_board_info_toml_once(timeout, resume=resume)
 
-    def get_board_info_toml_once(self, timeout: int = DEFAULT_TIMEOUT, *, resume: Optional[bool] = True) -> None:
+    def get_board_info_toml_once(self, timeout: int = DEFAULT_TIMEOUT, *, resume: bool | None = True) -> None:
         """
         Reads the content of the board_info.toml file from the connected board,
         and adds that to the board object.
@@ -349,7 +360,7 @@ class MPRemoteBoard:
         if not self.toml:
             self._log.warning("No board_info.toml to write")
             return
-        toml_path: Optional[Path] = None
+        toml_path: Path | None = None
         try:
             with tempfile.NamedTemporaryFile(suffix=".toml", delete=False) as f:
                 toml_path = Path(f.name)
@@ -388,12 +399,12 @@ class MPRemoteBoard:
 
     def run_command(
         self,
-        cmd: Union[str, List[str]],
+        cmd: str | list[str],
         *,
         log_errors: bool = True,
         no_info: bool = False,
         timeout: int = 60,
-        resume: Optional[bool] = None,
+        resume: bool | None = None,
         **kwargs,
     ) -> tuple[int, list[str]]:
         """
@@ -419,12 +430,12 @@ class MPRemoteBoard:
 
     def run_command_once(
         self,
-        cmd: Union[str, List[str]],
+        cmd: str | list[str],
         *,
         log_errors: bool = True,
         no_info: bool = False,
         timeout: int = 60,
-        resume: Optional[bool] = None,
+        resume: bool | None = None,
         **kwargs,
     ) -> tuple[int, list[str]]:
         """Run one mpremote command attempt without retrying."""
@@ -441,7 +452,7 @@ class MPRemoteBoard:
         self.connected = result[0] == OK
         return result
 
-    def _run(self, cmd: List[str], timeout: int, log_errors: bool, no_info: bool, **kwargs):
+    def _run(self, cmd: list[str], timeout: int, log_errors: bool, no_info: bool, **kwargs):
         """Execute one mpremote attempt; overridable by compatibility facades."""
         return run(cmd, timeout, log_errors, no_info, **kwargs)
 

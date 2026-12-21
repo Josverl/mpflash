@@ -3,6 +3,7 @@
 import subprocess
 import sys
 from importlib.metadata import requires
+from pathlib import Path
 
 import mpremoteboard
 import pytest
@@ -48,7 +49,7 @@ def test_raw_probe_preserves_state_with_resume(monkeypatch: pytest.MonkeyPatch):
 
     def fake_run(command: list[str], timeout: int, log_errors: bool, no_info: bool, **kwargs) -> tuple[int, list[str]]:
         commands.append(command)
-        if command[-1].endswith("mpy_fw_info.py"):
+        if command[-1].endswith(".py"):
             return 0, [raw_info]
         return 1, []
 
@@ -63,6 +64,23 @@ def test_raw_probe_preserves_state_with_resume(monkeypatch: pytest.MonkeyPatch):
     assert board.port == "rp2"
     assert len(commands) == 2
     assert all("resume" in command for command in commands)
+
+
+def test_raw_probe_runs_in_private_namespace(monkeypatch: pytest.MonkeyPatch, tmp_path):
+    board = mpremoteboard.MPRemoteBoard("COM42")
+    probe_paths: list[str] = []
+
+    def fake_run(command: list[str], timeout: int, log_errors: bool, no_info: bool, **kwargs) -> tuple[int, list[str]]:
+        probe_paths.append(command[-1])
+        assert Path(command[-1]).read_text().startswith("exec(")
+        return 1, []
+
+    monkeypatch.setattr(board, "_run", fake_run)
+    with pytest.raises(ConnectionError):
+        board.get_mcu_info()
+
+    assert len(probe_paths) == 1
+    assert not Path(probe_paths[0]).exists()
 
 
 @pytest.mark.parametrize("resume", [None, True, False])

@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 import logging
+import os
+import signal
 import subprocess
+import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from queue import Empty, Queue
 from threading import Thread
-from typing import Callable, List, Optional, Tuple
 
 DEFAULT = object()
 log = logging.getLogger(__name__)
 
-LogTagList = List[str]
+LogTagList = list[str]
 OutputCallback = Callable[[str, str], None]
 
 
@@ -40,7 +43,7 @@ DEFAULT_SUCCESS_TAGS = ["Done", "File saved", "File removed", "File renamed"]
 DEFAULT_IGNORE_TAGS = ['  File "<stdin>",', "mpremote: rm -r: cannot remove :/ Operation not permitted"]
 
 
-def _read_stream(stream_name: str, stream, events: Queue[Tuple[str, Optional[bytes], Optional[BaseException]]]) -> None:
+def _read_stream(stream_name: str, stream, events: Queue[tuple[str, bytes | None, BaseException | None]]) -> None:
     try:
         while True:
             chunk = stream.readline()
@@ -53,22 +56,39 @@ def _read_stream(stream_name: str, stream, events: Queue[Tuple[str, Optional[byt
         events.put((stream_name, None, None))
 
 
+def _terminate_process_tree(proc: subprocess.Popen) -> None:
+    if proc.poll() is not None:
+        return
+    if sys.platform == "win32":
+        subprocess.run(
+            ["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        return
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (AttributeError, ProcessLookupError, PermissionError):
+        proc.kill()
+
+
 def run(
-    cmd: List[str],
+    cmd: list[str],
     timeout: float = 60,
     log_errors: bool = True,
     no_info: bool = False,
     *,
     log_warnings: bool = False,
-    reset_tags: Optional[LogTagList] = None,
-    error_tags: Optional[LogTagList] = None,
-    warning_tags: Optional[LogTagList] = None,
-    success_tags: Optional[LogTagList] = None,
-    ignore_tags: Optional[LogTagList] = None,
-    output_callback: Optional[OutputCallback] = None,
-    stdout_callback: Optional[OutputCallback] = None,
-    stderr_callback: Optional[OutputCallback] = None,
-) -> Tuple[int, List[str]]:
+    reset_tags: LogTagList | None = None,
+    error_tags: LogTagList | None = None,
+    warning_tags: LogTagList | None = None,
+    success_tags: LogTagList | None = None,
+    ignore_tags: LogTagList | None = None,
+    output_callback: OutputCallback | None = None,
+    stdout_callback: OutputCallback | None = None,
+    stderr_callback: OutputCallback | None = None,
+) -> tuple[int, list[str]]:
     """Run a command, returning its exit code and lossless stdout lines.
 
     Callbacks receive ``("stdout", line)`` or ``("stderr", line)`` before
@@ -86,11 +106,12 @@ def run(
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             universal_newlines=False,
+            start_new_session=os.name == "posix",
         )
     except FileNotFoundError as exc:
         raise FileNotFoundError(f"Failed to start {cmd[0]}") from exc
 
-    events: Queue[Tuple[str, Optional[bytes], Optional[BaseException]]] = Queue()
+    events: Queue[tuple[str, bytes | None, BaseException | None]] = Queue()
     threads = [
         Thread(target=_read_stream, args=("stdout", proc.stdout, events), daemon=True),
         Thread(target=_read_stream, args=("stderr", proc.stderr, events), daemon=True),
@@ -98,21 +119,20 @@ def run(
     for thread in threads:
         thread.start()
 
-    output: List[str] = []
+    output: list[str] = []
     finished_streams = set()
     deadline = None if timeout == 0 else time.monotonic() + timeout
-    failure: Optional[BaseException] = None
+    failure: BaseException | None = None
     timed_out = False
-    cleanup_deadline: Optional[float] = None
+    cleanup_deadline: float | None = None
 
     def terminate() -> None:
         nonlocal cleanup_deadline
-        if proc.poll() is None:
-            proc.kill()
+        _terminate_process_tree(proc)
         if cleanup_deadline is None:
             cleanup_deadline = time.monotonic() + 1
 
-    def handle_event(stream_name: str, payload: Optional[bytes], stream_error: Optional[BaseException]) -> None:
+    def handle_event(stream_name: str, payload: bytes | None, stream_error: BaseException | None) -> None:
         nonlocal failure
         if stream_error is not None:
             failure = stream_error
@@ -177,12 +197,11 @@ def run(
         try:
             proc.wait(timeout=1)
         except subprocess.TimeoutExpired:
-            proc.kill()
+            _terminate_process_tree(proc)
             proc.wait(timeout=1)
-        for thread in threads:
+        for thread, pipe in zip(threads, (proc.stdout, proc.stderr)):
             thread.join(timeout=1)
-        for pipe in (proc.stdout, proc.stderr):
-            if pipe is not None and not pipe.closed:
+            if not thread.is_alive() and pipe is not None and not pipe.closed:
                 pipe.close()
 
     if timed_out:

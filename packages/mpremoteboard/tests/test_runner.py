@@ -7,7 +7,6 @@ import time
 from os import linesep
 
 import pytest
-
 from mpremoteboard.runner import run
 
 
@@ -72,3 +71,24 @@ def test_callback_failure_terminates_child():
 def test_reset_failure_cleans_up_and_propagates():
     with pytest.raises(RuntimeError, match="Board reset detected"):
         run(_python("print('rst cause:4, boot mode:')"))
+
+
+def test_stream_eof_does_not_kill_running_child():
+    result, output = run(
+        _python("import sys, time; sys.stdout.close(); sys.stderr.close(); time.sleep(0.2);"),
+        timeout=2,
+    )
+    assert result == 0
+    assert output == []
+
+
+def test_inherited_pipe_descendant_does_not_block_timeout_cleanup():
+    code = (
+        "import subprocess, sys; "
+        "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(2)']); "
+        "import time; time.sleep(0.2)"
+    )
+    started = time.monotonic()
+    with pytest.raises(TimeoutError):
+        run(_python(code), timeout=0.1)
+    assert time.monotonic() - started < 1.5
