@@ -682,3 +682,61 @@ def test_flash_triggers_just_in_time_download(mocker: MockerFixture, session_fx)
     m_flash_tasks.assert_called_once()
     # CLI should succeed
     assert result.exit_code == 0
+
+
+def test_flash_direct_file_infers_esp32_board_variant(mocker: MockerFixture, tmp_path: Path):
+    firmware_path = tmp_path / "micropython" / "ports" / "esp32" / "build-ESP32_GENERIC-SPIRAM" / "micropython.bin"
+    firmware_path.parent.mkdir(parents=True)
+    firmware_path.write_bytes(b"firmware")
+
+    board = MPRemoteBoard("COM8")
+    mocker.patch("mpflash.cli_flash.filtered_comports", return_value=["COM8"])
+    m_flash = mocker.patch("mpflash.flash.flash_tasks", return_value=[board])
+    mocker.patch("mpflash.list.show_mcus")
+
+    result = CliRunner().invoke(
+        cli_main.cli,
+        ["flash", "--serial", "COM8", "--file", str(firmware_path)],
+        standalone_mode=True,
+    )
+
+    assert result.exit_code == 0, result.output
+    task = m_flash.call_args.args[0][0]
+    assert task.board.port == "esp32"
+    assert task.board.board_id == "ESP32_GENERIC-SPIRAM"
+    assert task.firmware.firmware_file == str(firmware_path)
+
+
+def test_flash_direct_url_cleans_temporary_firmware_on_error(mocker: MockerFixture):
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def iter_content(self, chunk_size: int):
+            yield b"firmware"
+
+    mocker.patch("requests.get", return_value=FakeResponse())
+    mocker.patch("mpflash.cli_flash.filtered_comports", return_value=["COM8"])
+    mocker.patch("mpflash.mpremoteboard.MPRemoteBoard", return_value=MPRemoteBoard("COM8"))
+    m_flash = mocker.patch("mpflash.flash.flash_tasks", side_effect=RuntimeError("flash failed"))
+
+    result = CliRunner().invoke(
+        cli_main.cli,
+        [
+            "flash",
+            "--board",
+            "ESP32_GENERIC",
+            "--port",
+            "esp32",
+            "--serial",
+            "COM8",
+            "--url",
+            "https://example.com/micropython.bin",
+        ],
+        standalone_mode=True,
+    )
+
+    assert result.exit_code == 1
+    firmware_path = Path(m_flash.call_args.args[0][0].firmware.firmware_file)
+    assert firmware_path.name.startswith("mpflash-fw-")
+    assert not firmware_path.exists()
