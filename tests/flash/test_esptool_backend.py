@@ -3,6 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from esptool.targets import CHIP_DEFS
 
 from mpflash.common import BootloaderMethod
 from mpflash.flash.builtins.esptool_backend import (
@@ -238,7 +239,19 @@ def test_native_usb_flash_stops_when_bootloader_port_is_not_found(mocker, tmp_pa
     flash_esp.assert_not_called()
 
 
-@pytest.mark.parametrize("vid,pid,cpu", [(0x10C4, 0xEA60, "ESP32S3"), (0x303A, 0x1001, "ESP32C3")])
+@pytest.mark.parametrize(
+    "vid,pid,cpu",
+    [
+        (0x10C4, 0xEA60, "ESP32S3"),
+        (0x303A, 0x1001, "ESP32C3"),
+        pytest.param(
+            0x303A,
+            0x1001,
+            "ESP32-S31",
+            marks=pytest.mark.skipif("esp32s31" not in CHIP_DEFS, reason="esptool lacks S31 support"),
+        ),
+    ],
+)
 def test_uart_and_usb_serial_jtag_flash_keep_esptool_auto_reset(mocker, tmp_path, vid, pid, cpu):
     backend = EsptoolBackend()
     mcu = _mcu(serialport="COM27", vid=vid, pid=pid)

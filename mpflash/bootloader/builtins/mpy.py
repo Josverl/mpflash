@@ -11,7 +11,9 @@ from mpflash.mpremoteboard import MPRemoteBoard
 
 def enter_bootloader_mpy(mcu: MPRemoteBoard, timeout: int = 10):
     """Enter the bootloader mode for the board using mpremote and micropython on the board."""
-    if mcu.cpu.replace("-", "").upper().startswith("ESP32S3") and mcu.vid == 0x303A and mcu.pid != 0x1001:
+    from mpflash.flash.builtins.esp import _chip_params
+
+    if mcu.vid == 0x303A and mcu.pid != 0x1001 and _chip_params(mcu.cpu)[0] == "esp32s3":
         log.info(f"Detaching ESP32-S3 TinyUSB before bootloader entry on {mcu.serialport}")
         # Close the host transport before detaching, then allow USB disconnect to reach the host.
         script = (

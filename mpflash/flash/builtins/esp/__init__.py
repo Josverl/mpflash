@@ -56,7 +56,8 @@ def _chip_params(cpu: str) -> Tuple[str, str, int]:
 
     Flash start addresses are read directly from the esptool ROM class
     (``CHIP_DEFS[chip_key].BOOTLOADER_FLASH_OFFSET``) so they stay correct
-    for any chip esptool supports without duplication.
+    for any chip esptool supports without duplication. Package suffixes
+    are resolved using the longest matching family in esptool's chip table.
 
     Args:
         cpu: CPU identifier, e.g. ``"ESP32"``, ``"ESP32S3"``, ``"ESP32-S3R8"``.
@@ -64,10 +65,11 @@ def _chip_params(cpu: str) -> Tuple[str, str, int]:
     Returns:
         A tuple of ``(esptool chip key, flash start address hex, baud rate)``.
     """
-    # Normalise: "ESP32-P4" or "ESP32P4" → "esp32p4"
     chip_key = cpu.lower().replace("-", "")
-    if chip_key.startswith("esp32s3"):
-        chip_key = "esp32s3"
+    for family in sorted(CHIP_DEFS, key=len, reverse=True):
+        if chip_key.startswith(family):
+            chip_key = family
+            break
     rom_cls = CHIP_DEFS.get(chip_key)
     if rom_cls is None:
         log.warning(f"Unknown CPU '{cpu}', falling back to esp32 defaults")

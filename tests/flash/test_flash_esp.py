@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 from esptool import FatalError
+from esptool.targets import CHIP_DEFS
 
 from mpflash.flash.builtins.esp import _chip_params, flash_esp
 from mpflash.mpremoteboard import MPRemoteBoard
@@ -52,12 +53,33 @@ def mock_esptool(mocker):
         ("ESP32S2", "esp32s2", "0x1000", 460_800),
         ("ESP32S3", "esp32s3", "0x0", 921_600),
         ("ESP32-S3", "esp32s3", "0x0", 921_600),
+        ("ESP32-S3FN8", "esp32s3", "0x0", 921_600),
+        ("ESP32-S3RH2", "esp32s3", "0x0", 921_600),
         ("ESP32-S3R8", "esp32s3", "0x0", 921_600),
+        ("ESP32-S3R16V", "esp32s3", "0x0", 921_600),
+        ("ESP32-S3FH4R2", "esp32s3", "0x0", 921_600),
         ("ESP32C3", "esp32c3", "0x0", 921_600),
+        ("ESP32-C3", "esp32c3", "0x0", 921_600),
+        ("ESP32-C3FN4", "esp32c3", "0x0", 921_600),
+        ("ESP32-C3FH4", "esp32c3", "0x0", 921_600),
+        ("ESP32-C3FH4AZ", "esp32c3", "0x0", 921_600),
+        ("ESP32-C3FH4X", "esp32c3", "0x0", 921_600),
+        ("ESP32-C3FH8X", "esp32c3", "0x0", 921_600),
         ("ESP32C6", "esp32c6", "0x0", 460_800),
+        ("ESP32-C6FH4", "esp32c6", "0x0", 460_800),
+        ("ESP32-S2FH4", "esp32s2", "0x1000", 460_800),
+        ("ESP32-D0WDQ6", "esp32", "0x1000", 921_600),
         ("ESP32P4", "esp32p4", "0x2000", 921_600),
         ("ESP32-P4", "esp32p4", "0x2000", 921_600),
         ("ESP8266", "esp8266", "0x0", 460_800),
+        ("ESP8266EX", "esp8266", "0x0", 460_800),
+        pytest.param(
+            "ESP32-S31",
+            "esp32s31",
+            "0x2000",
+            921_600,
+            marks=pytest.mark.skipif("esp32s31" not in CHIP_DEFS, reason="esptool lacks S31 support"),
+        ),
     ],
 )
 def test_chip_params(cpu, expected_chip, expected_addr, expected_baud):
@@ -96,6 +118,7 @@ def test_flash_esp_unsupported_board(mock_mcu):
         ("esp32", "ESP32S3", "0x0", 921_600),
         ("esp32", "ESP32-S3R8", "0x0", 921_600),
         ("esp32", "ESP32C3", "0x0", 921_600),
+        ("esp32", "ESP32-C3FH4X", "0x0", 921_600),
         ("esp32", "ESP32C6", "0x0", 460_800),
         ("esp32", "ESP32P4", "0x2000", 921_600),
         ("esp8266", "ESP8266", "0x0", 460_800),

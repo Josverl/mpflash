@@ -67,9 +67,9 @@ class EsptoolBackend(FlashBackend):
     def flash(self, ctx: FlashContext) -> FlashResult:
         from esptool.loader import ESPLoader
 
-        from mpflash.flash.builtins.esp import flash_esp
+        from mpflash.flash.builtins.esp import _chip_params, flash_esp
 
-        native_s3 = ctx.mcu.cpu.replace("-", "").upper().startswith("ESP32S3") and ctx.mcu.vid == _ESPRESSIF_USB_VID
+        native_s3 = ctx.mcu.vid == _ESPRESSIF_USB_VID and _chip_params(ctx.mcu.cpu)[0] == "esp32s3"
         usb_bootloader = native_s3 and ctx.mcu.pid == ESPLoader.USB_JTAG_SERIAL_PID
         bootloader = ctx.bootloader or BootloaderMethod.AUTO
         if ctx.mcu.vid == _ESPRESSIF_USB_VID and ctx.mcu.pid != ESPLoader.USB_JTAG_SERIAL_PID and bootloader != BootloaderMethod.NONE:

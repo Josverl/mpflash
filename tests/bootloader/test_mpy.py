@@ -6,6 +6,7 @@ import sys
 from types import SimpleNamespace
 
 import pytest
+from esptool.targets import CHIP_DEFS
 
 from mpflash.bootloader.builtins.mpy import enter_bootloader_mpy
 from mpflash.mpremoteboard import MPRemoteBoard
@@ -45,6 +46,12 @@ def test_s3_detach_command_failure_is_not_success(mocker):
         ("ESP32S2", 0x303A, 0x4001),
         ("ESP32S3", 0x10C4, 0xEA60),
         ("ESP32S3", 0x303A, 0x1001),
+        pytest.param(
+            "ESP32-S31",
+            0x303A,
+            0x4001,
+            marks=pytest.mark.skipif("esp32s31" not in CHIP_DEFS, reason="esptool lacks S31 support"),
+        ),
         ("RP2040", 0x2E8A, 0x0005),
     ],
 )
