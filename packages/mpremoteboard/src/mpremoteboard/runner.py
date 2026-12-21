@@ -57,9 +57,9 @@ def _read_stream(stream_name: str, stream, events: Queue[tuple[str, bytes | None
 
 
 def _terminate_process_tree(proc: subprocess.Popen) -> None:
-    if proc.poll() is not None:
-        return
     if sys.platform == "win32":
+        if proc.poll() is not None:
+            return
         subprocess.run(
             ["taskkill", "/T", "/F", "/PID", str(proc.pid)],
             stdout=subprocess.DEVNULL,
@@ -140,11 +140,7 @@ def run(
         if payload is None:
             finished_streams.add(stream_name)
             return
-        try:
-            line = payload.decode("utf-8")
-        except UnicodeDecodeError as exc:
-            failure = exc
-            return
+        line = payload.decode("utf-8", errors="replace")
         if output_callback is not None:
             output_callback(stream_name, line)
         callback = stdout_callback if stream_name == "stdout" else stderr_callback
@@ -187,7 +183,7 @@ def run(
             try:
                 stream_name, payload, stream_error = events.get(timeout=0.05)
             except Empty:
-                if proc.poll() is not None and all(not thread.is_alive() for thread in threads):
+                if proc.poll() is not None and all(not thread.is_alive() for thread in threads) and events.empty():
                     break
                 continue
             handle_event(stream_name, payload, stream_error)

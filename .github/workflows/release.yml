@@ -28,8 +28,12 @@ jobs:
       - name: Verify distribution metadata
         run: |
           uv run --isolated --no-project python - <<'PY'
+          import json
           from email.parser import Parser
+          from io import BytesIO
           from pathlib import Path
+          from urllib.error import HTTPError
+          from urllib.request import urlopen
           from zipfile import ZipFile
 
           def metadata(path: Path):
@@ -37,16 +41,45 @@ jobs:
                   name = next(item for item in archive.namelist() if item.endswith(".dist-info/METADATA"))
                   return Parser().parsestr(archive.read(name).decode())
 
-          board_metadata = metadata(next(Path("dist/mpremoteboard").glob("*.whl")))
+          def contents(source):
+              # WHEEL and RECORD vary with the build backend version, not with the package sources.
+              with ZipFile(source) as archive:
+                  return {
+                      name: archive.read(name)
+                      for name in archive.namelist()
+                      if not name.endswith((".dist-info/WHEEL", ".dist-info/RECORD"))
+                  }
+
+          board_wheel = next(Path("dist/mpremoteboard").glob("*.whl"))
+          board_metadata = metadata(board_wheel)
           flash_metadata = metadata(next(Path("dist/mpflash").glob("*.whl")))
           assert board_metadata["Name"] == "mpremoteboard"
           assert flash_metadata["Name"] == "mpflash"
           board_requirements = board_metadata.get_all("Requires-Dist") or []
           flash_requirements = flash_metadata.get_all("Requires-Dist") or []
           assert not any("workspace" in requirement.lower() for requirement in board_requirements + flash_requirements)
-          assert any(requirement.startswith("mpremoteboard==") for requirement in flash_requirements)
+          board_version = board_metadata["Version"]
+          assert f"mpremoteboard=={board_version}" in flash_requirements, f"mpflash must pin mpremoteboard=={board_version}"
           assert not any(requirement.startswith("mpflash") for requirement in board_requirements)
           print("Verified package names and versioned cross-package metadata")
+
+          # publishing skips existing files, so a published version must match this build
+          try:
+              with urlopen(f"https://pypi.org/pypi/mpremoteboard/{board_version}/json", timeout=30) as response:
+                  published = json.load(response)["urls"]
+          except HTTPError as exc:
+              if exc.code != 404:
+                  raise
+              published = []
+          for file in published:
+              if file["filename"].endswith(".whl"):
+                  with urlopen(file["url"], timeout=30) as response:
+                      published_wheel = BytesIO(response.read())
+                  if contents(published_wheel) != contents(board_wheel):
+                      raise SystemExit(
+                          f"mpremoteboard {board_version} on PyPI differs from this build: "
+                          "bump its version and the pin in mpflash"
+                      )
           PY
 
       - name: Upload distribution artefacts

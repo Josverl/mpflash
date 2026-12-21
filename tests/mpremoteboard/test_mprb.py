@@ -7,6 +7,7 @@ import pytest
 from pytest_mock import MockerFixture
 from serial.tools.list_ports_common import ListPortInfo
 
+from mpflash.logger import log
 from mpflash.mpremoteboard import OK, MPRemoteBoard
 from mpflash.mpremoteboard.runner import run
 
@@ -602,3 +603,30 @@ def test_runner_run(id, cmd: list[str], ret_code: int, exception: Exception | No
         return
     assert ret == ret_code
     assert isinstance(output, list)
+
+
+@pytest.mark.parametrize("method, public_calls, once_calls", [("get_mcu_info", 1, 0), ("get_mcu_info_once", 0, 1)])
+def test_probe_toml_dispatch(mocker: MockerFixture, method: str, public_calls: int, once_calls: int):
+    info = (
+        "{'family': 'micropython', 'version': '1.27.0', 'build': '', 'port': 'rp2', 'cpu': 'RP2040', "
+        "'arch': 'armv6m', 'mpy': 'v6.3', 'board': 'RPI_PICO', 'board_id': 'RPI_PICO'}"
+    )
+    mocker.patch("mpflash.mpremoteboard.run", return_value=(0, [info]))
+    public = mocker.patch.object(MPRemoteBoard, "get_board_info_toml")
+    once = mocker.patch.object(MPRemoteBoard, "get_board_info_toml_once")
+
+    getattr(MPRemoteBoard("COM15"), method)()
+
+    assert (public.call_count, once.call_count) == (public_calls, once_calls)
+
+
+@pytest.mark.parametrize("level", ["debug", "info", "warning"])
+def test_package_log_records_reach_loguru(level: str):
+    messages: list[str] = []
+    sink = log.add(messages.append, level="DEBUG", format="{level} {message}")
+    try:
+        getattr(logging.getLogger("mpremoteboard.runner"), level)("bridged {record}")
+    finally:
+        log.remove(sink)
+
+    assert f"{level.upper()} bridged {{record}}\n" in messages

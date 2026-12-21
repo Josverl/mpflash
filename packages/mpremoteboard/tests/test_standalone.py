@@ -97,3 +97,18 @@ def test_raw_command_uses_legacy_resume(resume: bool | None, monkeypatch: pytest
 
     assert ("resume" in commands[0]) is (resume is not False)
     assert "soft-reset" not in commands[0]
+
+
+def test_normal_probe_reads_toml_through_public_method(monkeypatch: pytest.MonkeyPatch):
+    board = mpremoteboard.MPRemoteBoard("COM42")
+    raw_info = (
+        "{'family': 'micropython', 'version': '1.27.0', 'build': '', 'port': 'rp2', "
+        "'cpu': 'RP2040', 'arch': 'armv6m', 'mpy': 'v6.3', 'board': 'RPI_PICO'}"
+    )
+    calls: list[bool] = []
+    monkeypatch.setattr(board, "_run", lambda *args, **kwargs: (0, [raw_info]))
+    monkeypatch.setattr(board, "get_board_info_toml", lambda: calls.append(True))
+
+    board.get_mcu_info()
+
+    assert calls == [True]

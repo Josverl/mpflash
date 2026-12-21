@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import os
 import sys
 import time
 from os import linesep
 
 import pytest
+from mpremoteboard import runner
 from mpremoteboard.runner import run
 
 
@@ -52,6 +54,7 @@ def test_nonzero_exit_and_stderr_callback():
 def test_large_stderr_does_not_block_stdout():
     result, output = run(
         _python("import sys; sys.stderr.write('x' * 200000); print('done')"),
+        log_errors=False,
     )
     assert result == 0
     assert output == [f"done{linesep}"]
@@ -92,3 +95,36 @@ def test_inherited_pipe_descendant_does_not_block_timeout_cleanup():
     with pytest.raises(TimeoutError):
         run(_python(code), timeout=0.1)
     assert time.monotonic() - started < 1.5
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX process groups")
+def test_timeout_kills_descendant_after_leader_exit(tmp_path):
+    marker = tmp_path / "survived"
+    child = f"import time, pathlib; time.sleep(1); pathlib.Path({str(marker)!r}).touch()"
+    with pytest.raises(TimeoutError):
+        run(_python(f"import subprocess, sys; subprocess.Popen([sys.executable, '-c', {child!r}])"), timeout=0.3)
+    time.sleep(1.2)
+    assert not marker.exists()
+
+
+def test_malformed_output_bytes_are_replaced():
+    result, output = run(_python("import sys; sys.stdout.buffer.write(b'boot \\xff noise\\n')"))
+    assert result == 0
+    assert output == ["boot \ufffd noise\n"]
+
+
+def test_events_queued_during_reader_shutdown_are_drained(monkeypatch: pytest.MonkeyPatch):
+    class LateQueue(runner.Queue):
+        delayed = False
+
+        def get(self, block=True, timeout=None):
+            if not self.delayed:
+                self.delayed = True
+                time.sleep(0.5)  # let the child and both readers finish
+                raise runner.Empty
+            return super().get(block, timeout)
+
+    monkeypatch.setattr(runner, "Queue", LateQueue)
+    result, output = run(_python("print('done')"))
+    assert result == 0
+    assert output == [f"done{linesep}"]

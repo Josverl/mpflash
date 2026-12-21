@@ -45,6 +45,8 @@ class _MPFlashLogHandler(logging.Handler):
 _mpremoteboard_stdlib = logging.getLogger("mpremoteboard")
 if not any(isinstance(handler, _MPFlashLogHandler) for handler in _mpremoteboard_stdlib.handlers):
     _mpremoteboard_stdlib.addHandler(_MPFlashLogHandler())
+# Pass every record on, Loguru does the level filtering.
+_mpremoteboard_stdlib.setLevel(logging.DEBUG)
 
 
 class MPRemoteBoard(_CoreMPRemoteBoard):
@@ -95,7 +97,12 @@ class MPRemoteBoard(_CoreMPRemoteBoard):
         resume: bool | None = True,
     ) -> None:
         """Probe firmware metadata exactly once without facade retries."""
-        _CoreMPRemoteBoard.get_mcu_info(self, timeout, log_errors=log_errors, resume=resume)
+        self._probe_mcu_info(
+            timeout,
+            log_errors=log_errors,
+            resume=resume,
+            read_toml=self.get_board_info_toml_once,
+        )
 
     @retry(stop=stop_after_attempt(RETRIES), wait=wait_fixed(0.2), reraise=True)
     def get_board_info_toml(self, timeout: int = DEFAULT_TIMEOUT) -> None:

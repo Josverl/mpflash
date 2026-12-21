@@ -522,7 +522,8 @@ Releases are automated through GitHub Actions. Pushing a `v*` tag triggers
 
 1. Builds both `mpremoteboard` and `mpflash` sdists and wheels with separate
    `uv build --package ... --no-sources` commands
-2. Verifies package names and versioned dependency metadata before publication
+2. Verifies package names, the exact `mpremoteboard` pin, and that an already
+   published `mpremoteboard` version matches the built wheel
 3. Publishes `mpremoteboard` first, then `mpflash`, using **trusted publishing**
    (OIDC, no token required)
 4. Creates one GitHub release containing both packages with auto-generated notes
@@ -532,6 +533,10 @@ Configure a PyPI trusted publisher for each project, using this repository, the
 intentionally sequential: if the second job fails, rerun it after resolving the
 problem rather than republishing the already uploaded `mpremoteboard` files.
 The workflow does not publish anything for local builds or pull requests.
+
+`just release` only bumps `mpflash`. When `mpremoteboard` changes, also bump the
+version in `packages/mpremoteboard/pyproject.toml` and the `mpremoteboard==` pin in
+`pyproject.toml`, then run `uv lock`; otherwise the release fails verification.
 
 ### Cutting a release
 

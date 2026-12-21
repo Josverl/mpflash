@@ -8,6 +8,7 @@ import re
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import serial.tools.list_ports
@@ -229,7 +230,22 @@ class MPRemoteBoard:
         Raises:
         - ConnectionError: If failed to get mcu_info for the serial port.
         """
+        self._probe_mcu_info(
+            timeout,
+            log_errors=log_errors,
+            resume=resume,
+            read_toml=self.get_board_info_toml,
+        )
 
+    def _probe_mcu_info(
+        self,
+        timeout: int,
+        *,
+        log_errors: bool,
+        resume: bool | None,
+        read_toml: Callable[[], None],
+    ) -> None:
+        """Probe firmware metadata once, then read board metadata using ``read_toml``."""
         probe_path: Path | None = None
         try:
             probe_code = (HERE / "mpy_fw_info.py").read_text()
@@ -286,7 +302,7 @@ class MPRemoteBoard:
             self.description = info.get("description") or info["board"]
             self.board_id = info.get("board_id") or f"{info['board']}-{info.get('variant', '')}".rstrip("-")
             self._resolve_board_identity(info)
-            self.get_board_info_toml_once()
+            read_toml()
             self._apply_board_info_toml()
         except Exception as e:
             self.connected = False
