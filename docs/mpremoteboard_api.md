@@ -106,9 +106,9 @@ custom_success = ["UPLOAD COMPLETE"]
 custom_ignore = ["Low battery warning"]
 
 rc, lines = run(
-		["python", "-m", "mpremote", "mount", "."],
-		success_tags=custom_success,
-		ignore_tags=custom_ignore,
+    ["python", "-m", "mpremote", "mount", "."],
+    success_tags=custom_success,
+    ignore_tags=custom_ignore,
 )
 ```
 
@@ -116,9 +116,9 @@ Detect board resets explicitly
 
 ```python
 try:
-		run(["python", "-m", "mpremote", "repl"], timeout=15)
+    run(["python", "-m", "mpremote", "repl"], timeout=15)
 except RuntimeError:
-		print("Board reset detected; reconnect and retry")
+    print("Board reset detected; reconnect and retry")
 ```
 
 ### Firmware Info Probe
@@ -150,7 +150,7 @@ print(board.family, board.version, board.board_id)
 
 # optional board_info.toml if present on device
 if board.toml:
-		print("board_info.toml description:", board.toml.get("description", ""))
+    print("board_info.toml description:", board.toml.get("description", ""))
 ```
 
 #### Run a custom mpremote command
@@ -161,7 +161,7 @@ from mpflash.mpremoteboard import MPRemoteBoard
 board = MPRemoteBoard("/dev/ttyACM0", update=True)
 rc, out = board.run_command(["ls", ":/"])
 if rc == 0:
-		print("Files on device:\n" + "".join(out))
+    print("Files on device:\n" + "".join(out))
 ```
 
 #### Install a MicroPython package with mip
@@ -171,8 +171,8 @@ from mpflash.mpremoteboard import MPRemoteBoard
 
 board = MPRemoteBoard("/dev/ttyACM0", update=True)
 if board.mip_install("micropython-ulab"):
-		board.wait_for_restart()
-		print("ulab installed")
+    board.wait_for_restart()
+    print("ulab installed")
 ```
 
 #### Update board_info.toml on device

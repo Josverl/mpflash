@@ -506,7 +506,7 @@ If you have a custom board not recognized by MPFlash:
    # Add to database manually
    from mpflash.db.core import get_database_session
    from mpflash.db.models import Board
-   
+
    with get_database_session() as session:
        board = Board(
            board_id="CUSTOM_BOARD",
@@ -515,7 +515,7 @@ If you have a custom board not recognized by MPFlash:
            mcu="ESP32",
            port="esp32",
            path="custom",
-           description="Custom board description"
+           description="Custom board description",
        )
        session.add(board)
        session.commit()

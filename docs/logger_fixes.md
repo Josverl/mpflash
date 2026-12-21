@@ -30,6 +30,7 @@ A `configure_safe_logging()` function provides a completely safe logging setup w
 
 ```python
 from mpflash.logger import configure_safe_logging
+
 configure_safe_logging()
 ```
 

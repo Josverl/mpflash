@@ -27,20 +27,24 @@ If you were using the legacy worklist API, migrate to the new API as follows:
 ```python
 # OLD API (no longer works)
 from mpflash.flash.worklist import manual_worklist
+
 worklist = manual_worklist(["COM1", "COM2"], board_id="ESP32_GENERIC", version="1.25.0")
 
 # NEW API
 from mpflash.flash.worklist import create_worklist
+
 tasks = create_worklist("1.25.0", serial_ports=["COM1", "COM2"], board_id="ESP32_GENERIC")
 ```
 
 ```python
-# OLD API (no longer works)  
+# OLD API (no longer works)
 from mpflash.flash.worklist import auto_update_worklist
+
 worklist = auto_update_worklist(connected_comports, "1.25.0")
 
 # NEW API
 from mpflash.flash.worklist import create_worklist
+
 tasks = create_worklist("1.25.0", connected_comports=connected_comports)
 ```
 
@@ -63,11 +67,11 @@ Centralized configuration management for MPFlash.
 from mpflash.config import config
 
 # Properties
-config.firmware_folder: Path        # Firmware storage directory
-config.verbose: bool                # Enable verbose logging
-config.quiet: bool                  # Suppress output
-config.interactive: bool            # Enable interactive prompts
-config.ignore_ports: List[str]      # Ports to ignore
+config.firmware_folder: Path  # Firmware storage directory
+config.verbose: bool  # Enable verbose logging
+config.quiet: bool  # Suppress output
+config.interactive: bool  # Enable interactive prompts
+config.ignore_ports: List[str]  # Ports to ignore
 ```
 
 **Example:**
@@ -124,14 +128,14 @@ Represents a connected MicroPython board.
 
 **Properties:**
 ```python
-port: str                    # Serial port (e.g., "COM3", "/dev/ttyUSB0")
-board_id: str               # Board identifier
-board_name: str             # Human-readable board name
-mcu: str                    # MCU type
-version: str                # MicroPython version
-build: Optional[str]        # Build number
-family: str                 # Board family (usually "micropython")
-description: str            # Board description
+port: str  # Serial port (e.g., "COM3", "/dev/ttyUSB0")
+board_id: str  # Board identifier
+board_name: str  # Human-readable board name
+mcu: str  # MCU type
+version: str  # MicroPython version
+build: Optional[str]  # Build number
+family: str  # Board family (usually "micropython")
+description: str  # Board description
 ```
 
 ### Database Operations
@@ -156,16 +160,16 @@ SQLAlchemy model for board information.
 
 **Fields:**
 ```python
-board_id: str               # Unique board identifier
-version: str                # MicroPython version
-board_name: str             # Display name
-mcu: str                    # MCU type
-variant: str                # Board variant
-port: str                   # MicroPython port
-path: str                   # Repository path
-description: str            # Description
-family: str                 # Board family
-custom: bool               # Custom board flag
+board_id: str  # Unique board identifier
+version: str  # MicroPython version
+board_name: str  # Display name
+mcu: str  # MCU type
+variant: str  # Board variant
+port: str  # MicroPython port
+path: str  # Repository path
+description: str  # Description
+family: str  # Board family
+custom: bool  # Custom board flag
 ```
 
 #### `mpflash.db.models.Firmware`
@@ -174,14 +178,14 @@ SQLAlchemy model for firmware information.
 
 **Fields:**
 ```python
-board_id: str               # Associated board ID
-version: str                # MicroPython version
-firmware_file: str          # Path to firmware file
-port: str                   # MicroPython port
-description: str            # Description
-source: str                 # Download source
-build: int                  # Build number
-custom: bool               # Custom firmware flag
+board_id: str  # Associated board ID
+version: str  # MicroPython version
+firmware_file: str  # Path to firmware file
+port: str  # MicroPython port
+description: str  # Description
+source: str  # Download source
+build: int  # Build number
+custom: bool  # Custom firmware flag
 ```
 
 ### Firmware Download
@@ -211,10 +215,7 @@ def download_firmware(
 from mpflash.download.from_web import download_firmware
 
 # Download stable firmware for specific boards
-firmware_files = download_firmware([
-    "ESP32_GENERIC",
-    "RPI_PICO_W"
-], version="stable")
+firmware_files = download_firmware(["ESP32_GENERIC", "RPI_PICO_W"], version="stable")
 
 for file_path in firmware_files:
     print(f"Downloaded: {file_path}")
@@ -237,9 +238,9 @@ class FlashTask:
 
 **Properties:**
 ```python
-is_valid: bool              # True if both board and firmware are available
-board_id: str               # Board identifier
-firmware_version: str       # Firmware version or "unknown"
+is_valid: bool  # True if both board and firmware are available
+board_id: str  # Board identifier
+firmware_version: str  # Firmware version or "unknown"
 ```
 
 #### `mpflash.flash.worklist.WorklistConfig`
@@ -385,11 +386,7 @@ from pathlib import Path
 from mpflash.flash import flash_board
 
 firmware_path = Path("firmware/esp32/ESP32_GENERIC-v1.25.0.bin")
-success = flash_board(
-    port="COM3",
-    firmware_path=firmware_path,
-    board_type="esp32"
-)
+success = flash_board(port="COM3", firmware_path=firmware_path, board_type="esp32")
 
 if success:
     print("Flashing completed successfully")
@@ -509,32 +506,29 @@ log.info(f"Found {len(boards)} connected boards")
 
 for board in boards:
     log.info(f"Processing {board.board_name} on {board.port}")
-    
+
     try:
         # Download firmware if needed
-        firmware_files = download_firmware(
-            [board.board_id],
-            version="stable"
-        )
-        
+        firmware_files = download_firmware([board.board_id], version="stable")
+
         if firmware_files:
             firmware_path = firmware_files[0]
             log.info(f"Downloaded firmware: {firmware_path}")
-            
+
             # Flash the board
             success = flash_board(
                 port=board.port,
                 firmware_path=firmware_path,
-                board_type=board.port  # Use port as board type
+                board_type=board.port,  # Use port as board type
             )
-            
+
             if success:
                 log.info(f"Successfully flashed {board.board_name}")
             else:
                 log.error(f"Failed to flash {board.board_name}")
         else:
             log.warning(f"No firmware found for {board.board_id}")
-            
+
     except Exception as e:
         log.error(f"Error processing {board.board_name}: {e}")
 ```
@@ -546,21 +540,14 @@ from pathlib import Path
 from mpflash.db.core import get_database_session
 from mpflash.db.models import Board, Firmware
 
-def add_custom_firmware(
-    board_id: str,
-    version: str,
-    firmware_path: Path,
-    description: str = ""
-):
+
+def add_custom_firmware(board_id: str, version: str, firmware_path: Path, description: str = ""):
     """Add custom firmware to database."""
-    
+
     with get_database_session() as session:
         # Check if board exists
-        board = session.query(Board).filter_by(
-            board_id=board_id,
-            version=version
-        ).first()
-        
+        board = session.query(Board).filter_by(board_id=board_id, version=version).first()
+
         if not board:
             # Create board entry
             board = Board(
@@ -571,30 +558,21 @@ def add_custom_firmware(
                 port="custom",
                 path="custom",
                 description=description,
-                custom=True
+                custom=True,
             )
             session.add(board)
-        
+
         # Add firmware
         firmware = Firmware(
-            board_id=board_id,
-            version=version,
-            firmware_file=str(firmware_path),
-            description=description,
-            source="custom",
-            custom=True
+            board_id=board_id, version=version, firmware_file=str(firmware_path), description=description, source="custom", custom=True
         )
         session.add(firmware)
         session.commit()
 
+
 # Usage
 custom_firmware = Path("/path/to/custom/firmware.bin")
-add_custom_firmware(
-    board_id="CUSTOM_BOARD",
-    version="v1.0.0",
-    firmware_path=custom_firmware,
-    description="Custom firmware build"
-)
+add_custom_firmware(board_id="CUSTOM_BOARD", version="v1.0.0", firmware_path=custom_firmware, description="Custom firmware build")
 ```
 
 ### Board Filtering and Selection
@@ -602,44 +580,39 @@ add_custom_firmware(
 ```python
 from mpflash.connected import get_connected_comports
 
-def filter_boards_by_criteria(
-    min_version: str = "v1.20.0",
-    port_types: list = None,
-    exclude_patterns: list = None
-):
+
+def filter_boards_by_criteria(min_version: str = "v1.20.0", port_types: list = None, exclude_patterns: list = None):
     """Filter boards by various criteria."""
-    
+
     if port_types is None:
         port_types = ["esp32", "rp2"]
-    
+
     if exclude_patterns is None:
         exclude_patterns = ["bluetooth"]
-    
+
     boards = get_connected_comports()
     filtered_boards = []
-    
+
     for board in boards:
         # Check version
         if board.version and board.version < min_version:
             continue
-            
+
         # Check port type
         if board.port not in port_types:
             continue
-            
+
         # Check exclusion patterns
         if any(pattern in board.port.lower() for pattern in exclude_patterns):
             continue
-            
+
         filtered_boards.append(board)
-    
+
     return filtered_boards
 
+
 # Get ESP32 and RP2 boards with modern firmware
-modern_boards = filter_boards_by_criteria(
-    min_version="v1.20.0",
-    port_types=["esp32", "rp2"]
-)
+modern_boards = filter_boards_by_criteria(min_version="v1.20.0", port_types=["esp32", "rp2"])
 ```
 
 ## Error Handling
@@ -667,29 +640,30 @@ from mpflash.errors import MPFlashError
 from mpflash.connected import get_connected_comports
 from mpflash.logger import log
 
+
 def safe_board_operation():
     """Example of safe board operations with error handling."""
-    
+
     try:
         boards = get_connected_comports()
-        
+
         if not boards:
             log.warning("No boards connected")
             return
-            
+
         for board in boards:
             try:
                 # Perform board-specific operations
                 log.info(f"Processing {board.board_name}")
-                
+
             except MPFlashError as e:
                 log.error(f"Board operation failed for {board.port}: {e}")
                 continue
-                
+
             except Exception as e:
                 log.error(f"Unexpected error for {board.port}: {e}")
                 continue
-                
+
     except Exception as e:
         log.error(f"Failed to get connected boards: {e}")
         raise
@@ -726,28 +700,32 @@ if firmware_dir:
 from pathlib import Path
 from mpflash.config import config
 
+
 class ProjectConfig:
     """Project-specific MPFlash configuration."""
-    
+
     def __init__(self, project_dir: Path):
         self.project_dir = project_dir
         self.firmware_dir = project_dir / "firmware"
         self.setup_mpflash()
-    
+
     def setup_mpflash(self):
         """Configure MPFlash for this project."""
         # Ensure firmware directory exists
         self.firmware_dir.mkdir(exist_ok=True)
-        
+
         # Configure MPFlash
         config.firmware_folder = self.firmware_dir
         config.interactive = False  # Non-interactive for automation
-        
+
         # Project-specific port ignoring
-        config.ignore_ports.extend([
-            "bluetooth*",  # Ignore Bluetooth ports
-            "COM1",        # Ignore COM1 (often used by system)
-        ])
+        config.ignore_ports.extend(
+            [
+                "bluetooth*",  # Ignore Bluetooth ports
+                "COM1",  # Ignore COM1 (often used by system)
+            ]
+        )
+
 
 # Usage in your project
 project = ProjectConfig(Path(__file__).parent)

@@ -62,6 +62,7 @@ import peewee
 
 database = peewee.SqliteDatabase(None)  # path set at runtime by core.py
 
+
 class BaseModel(peewee.Model):
     class Meta:
         database = database
@@ -299,28 +300,25 @@ uv audit
 from typing import List, Optional
 from pathlib import Path
 
+
 class FirmwareManager:
     """Manages firmware download and storage operations."""
-    
+
     def __init__(self, firmware_dir: Path) -> None:
         """Initialize firmware manager with storage directory."""
         self.firmware_dir = firmware_dir
         self._cache: Optional[dict] = None
-    
-    def download_firmware(
-        self, 
-        board_id: str, 
-        version: str = "stable"
-    ) -> Path:
+
+    def download_firmware(self, board_id: str, version: str = "stable") -> Path:
         """Download firmware for specified board and version.
-        
+
         Args:
             board_id: Target board identifier
             version: Firmware version (stable, preview, or x.y.z)
-            
+
         Returns:
             Path to downloaded firmware file
-            
+
         Raises:
             MPFlashError: If download fails or board not found
         """
@@ -345,18 +343,19 @@ from typing import Optional
 from pathlib import Path
 from .base import FlashBase
 
+
 class NewPlatformFlash(FlashBase):
     """Flash support for new platform."""
-    
+
     def __init__(self, port: str, firmware_path: Path):
         super().__init__(port, firmware_path)
         self.platform_name = "newplatform"
-    
+
     def flash_firmware(self) -> bool:
         """Flash firmware to the device."""
         # Implementation specific to your platform
         return True
-    
+
     def enter_bootloader(self) -> bool:
         """Enter bootloader mode."""
         # Platform-specific bootloader activation
@@ -370,9 +369,10 @@ Add bootloader activation in `mpflash/bootloader/`:
 from typing import Optional
 from .base import BootloaderBase
 
+
 class NewPlatformBootloader(BootloaderBase):
     """Bootloader activation for new platform."""
-    
+
     def activate(self) -> bool:
         """Activate bootloader mode."""
         # Implementation here
@@ -386,12 +386,7 @@ Update board identification in `mpflash/mpboard_id/`:
 def identify_new_platform(port: str) -> Optional[dict]:
     """Identify new platform board."""
     # Board detection logic
-    return {
-        "board_id": "NEW_PLATFORM_BOARD",
-        "port": "newplatform",
-        "mcu": "NewMCU",
-        "family": "micropython"
-    }
+    return {"board_id": "NEW_PLATFORM_BOARD", "port": "newplatform", "mcu": "NewMCU", "family": "micropython"}
 ```
 
 ### 4. Register Support
@@ -427,24 +422,28 @@ import pytest
 from pathlib import Path
 from mpflash.download.fwinfo import FirmwareInfo
 
+
 class TestFirmwareInfo:
     """Test firmware information handling."""
-    
+
     def test_firmware_parsing(self, tmp_path: Path):
         """Test firmware file parsing."""
         firmware_path = tmp_path / "test.bin"
         firmware_path.write_bytes(b"test firmware data")
-        
+
         info = FirmwareInfo(firmware_path)
         assert info.exists()
         assert info.size > 0
-    
-    @pytest.mark.parametrize("version,expected", [
-        ("stable", True),
-        ("preview", True),
-        ("1.25.0", True),
-        ("invalid", False),
-    ])
+
+    @pytest.mark.parametrize(
+        "version,expected",
+        [
+            ("stable", True),
+            ("preview", True),
+            ("1.25.0", True),
+            ("invalid", False),
+        ],
+    )
     def test_version_validation(self, version: str, expected: bool):
         """Test firmware version validation."""
         result = FirmwareInfo.validate_version(version)
@@ -476,8 +475,8 @@ from mpflash.config import config
 
 # Access configuration
 config.firmware_folder  # Path to firmware storage
-config.verbose          # Debug logging enabled
-config.interactive      # Interactive prompts enabled
+config.verbose  # Debug logging enabled
+config.interactive  # Interactive prompts enabled
 ```
 
 ## Debugging

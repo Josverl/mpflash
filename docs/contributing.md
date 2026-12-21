@@ -92,11 +92,8 @@ Always use type annotations for function parameters and return values:
 from typing import List, Optional, Dict, Any
 from pathlib import Path
 
-def download_firmware(
-    board_ids: List[str],
-    version: str = "stable",
-    firmware_dir: Optional[Path] = None
-) -> List[Path]:
+
+def download_firmware(board_ids: List[str], version: str = "stable", firmware_dir: Optional[Path] = None) -> List[Path]:
     """Download firmware files for specified boards."""
     # Implementation here
     return []
@@ -163,11 +160,12 @@ Use specific exception types and provide meaningful error messages:
 ```python
 from mpflash.errors import MPFlashError
 
+
 def validate_board_id(board_id: str) -> None:
     """Validate board identifier format."""
     if not board_id:
         raise MPFlashError("Board ID cannot be empty")
-    
+
     if not board_id.replace("_", "").isalnum():
         raise MPFlashError(f"Invalid board ID format: {board_id}")
 ```
@@ -214,22 +212,23 @@ import pytest
 from pathlib import Path
 from mpflash.download.fwinfo import FirmwareInfo
 
+
 class TestFirmwareInfo:
     """Test firmware information handling."""
-    
+
     def test_firmware_file_exists(self, tmp_path: Path):
         """Test firmware file existence check."""
         firmware_path = tmp_path / "test.bin"
         firmware_path.write_bytes(b"test firmware")
-        
+
         info = FirmwareInfo(firmware_path)
         assert info.exists()
         assert info.size > 0
-    
+
     def test_firmware_file_missing(self, tmp_path: Path):
         """Test handling of missing firmware file."""
         missing_path = tmp_path / "missing.bin"
-        
+
         info = FirmwareInfo(missing_path)
         assert not info.exists()
         assert info.size == 0
@@ -239,14 +238,17 @@ class TestFirmwareInfo:
 Use pytest.mark.parametrize for testing multiple inputs:
 
 ```python
-@pytest.mark.parametrize("version,expected", [
-    ("stable", True),
-    ("preview", True),
-    ("v1.25.0", True),
-    ("1.25.0", True),
-    ("invalid", False),
-    ("", False),
-])
+@pytest.mark.parametrize(
+    "version,expected",
+    [
+        ("stable", True),
+        ("preview", True),
+        ("v1.25.0", True),
+        ("1.25.0", True),
+        ("invalid", False),
+        ("", False),
+    ],
+)
 def test_version_validation(version: str, expected: bool):
     """Test version string validation."""
     result = validate_version(version)
@@ -261,14 +263,15 @@ Use test database for database-related tests:
 def test_db_session():
     """Provide test database session."""
     from mpflash.db.core import get_test_database_session
-    
+
     with get_test_database_session() as session:
         yield session
+
 
 def test_board_creation(test_db_session):
     """Test creating board record."""
     from mpflash.db.models import Board
-    
+
     board = Board(
         board_id="TEST_BOARD",
         version="v1.25.0",
@@ -276,16 +279,14 @@ def test_board_creation(test_db_session):
         mcu="TestMCU",
         port="test",
         path="test/path",
-        description="Test board"
+        description="Test board",
     )
-    
+
     test_db_session.add(board)
     test_db_session.commit()
-    
+
     # Verify board was created
-    retrieved = test_db_session.query(Board).filter_by(
-        board_id="TEST_BOARD"
-    ).first()
+    retrieved = test_db_session.query(Board).filter_by(board_id="TEST_BOARD").first()
     assert retrieved is not None
     assert retrieved.board_name == "Test Board"
 ```
@@ -297,11 +298,12 @@ Test CLI commands using Click's testing utilities:
 from click.testing import CliRunner
 from mpflash.cli_list import cli_list_mcus
 
+
 def test_list_command():
     """Test the list command."""
     runner = CliRunner()
     result = runner.invoke(cli_list_mcus, [])
-    
+
     assert result.exit_code == 0
     assert "Connected boards" in result.output
 ```
@@ -428,7 +430,7 @@ To add support for a new MicroPython board:
            mcu="NewMCU",
            port="newport",
            path="newport/NEW_BOARD",
-           description="Description of new board"
+           description="Description of new board",
        )
        # Add to database
    ```
@@ -439,11 +441,7 @@ To add support for a new MicroPython board:
    def identify_new_board(port: str) -> Optional[dict]:
        """Identify new board type."""
        # Implementation for board detection
-       return {
-           "board_id": "NEW_BOARD_ID",
-           "mcu": "NewMCU",
-           "port": "newport"
-       }
+       return {"board_id": "NEW_BOARD_ID", "mcu": "NewMCU", "port": "newport"}
    ```
 
 3. **Write tests:**
@@ -461,10 +459,11 @@ To add support for a new hardware platform:
    ```python
    # In mpflash/flash/newplatform.py
    from .base import FlashBase
-   
+
+
    class NewPlatformFlash(FlashBase):
        """Flash implementation for new platform."""
-       
+
        def flash_firmware(self) -> bool:
            """Flash firmware to device."""
            # Platform-specific implementation
@@ -475,10 +474,11 @@ To add support for a new hardware platform:
    ```python
    # In mpflash/bootloader/newplatform.py
    from .base import BootloaderBase
-   
+
+
    class NewPlatformBootloader(BootloaderBase):
        """Bootloader for new platform."""
-       
+
        def activate(self) -> bool:
            """Activate bootloader mode."""
            # Implementation

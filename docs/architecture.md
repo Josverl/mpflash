@@ -102,9 +102,7 @@ Contains the main business logic for board management, firmware operations, and 
 #### Board Detection (`connected.py`)
 ```python
 def get_connected_comports(
-    serial_ports: Optional[List[str]] = None,
-    ignore_ports: Optional[List[str]] = None,
-    include_bluetooth: bool = False
+    serial_ports: Optional[List[str]] = None, ignore_ports: Optional[List[str]] = None, include_bluetooth: bool = False
 ) -> List[ConnectedBoard]:
     """Get list of connected MicroPython boards."""
     # Implementation handles:
@@ -276,24 +274,28 @@ class FlashBase:
 ```python
 class ESPFlash(FlashBase):
     """Flash implementation for ESP32/ESP8266 using esptool."""
-    
+
     def flash_firmware(self) -> bool:
         """Flash using esptool."""
         # Uses esptool.py for flashing
         # Handles different chip variants
         # Manages bootloader activation
         return self._run_esptool_flash()
-    
+
     def _run_esptool_flash(self) -> bool:
         """Execute esptool flash command."""
         cmd = [
             "esptool.py",
-            "--chip", self.chip_type,
-            "--port", self.port,
-            "--baud", "460800",
+            "--chip",
+            self.chip_type,
+            "--port",
+            self.port,
+            "--baud",
+            "460800",
             "write_flash",
             "--flash_size=detect",
-            "0x0", str(self.firmware_path)
+            "0x0",
+            str(self.firmware_path),
         ]
         # Execute command and handle errors
 ```
@@ -323,20 +325,15 @@ class RP2040Flash(FlashBase):
 ```python
 class BootloaderManager:
     """Manages different bootloader activation methods."""
-    
-    METHODS = {
-        "touch1200": Touch1200Bootloader,
-        "mpy": MicropythonBootloader,
-        "manual": ManualBootloader,
-        "auto": AutoBootloader
-    }
-    
+
+    METHODS = {"touch1200": Touch1200Bootloader, "mpy": MicropythonBootloader, "manual": ManualBootloader, "auto": AutoBootloader}
+
     def activate_bootloader(self, method: str, port: str) -> bool:
         """Activate bootloader using specified method."""
         bootloader_class = self.METHODS.get(method)
         if not bootloader_class:
             raise ValueError(f"Unknown bootloader method: {method}")
-        
+
         bootloader = bootloader_class(port)
         return bootloader.activate()
 ```
@@ -349,16 +346,12 @@ Handles firmware download from various sources.
 ```python
 class FirmwareDownloader:
     """Downloads firmware from micropython.org."""
-    
+
     def __init__(self, base_url: str = "https://micropython.org/download/"):
         self.base_url = base_url
         self.session = requests.Session()
-    
-    def download_firmware(
-        self, 
-        board_id: str, 
-        version: str = "stable"
-    ) -> Optional[Path]:
+
+    def download_firmware(self, board_id: str, version: str = "stable") -> Optional[Path]:
         """Download firmware for specific board and version."""
         # Steps:
         # 1. Scrape board page for firmware links
@@ -392,16 +385,16 @@ Sophisticated board identification system that can detect board type, MCU, and f
 ```python
 class BoardIdentifier:
     """Identifies connected MicroPython boards."""
-    
+
     def __init__(self, timeout: float = 10.0):
         self.timeout = timeout
         self.identification_methods = [
             self._identify_via_build_info,
             self._identify_via_sys_info,
             self._identify_via_usb_info,
-            self._identify_via_fallback
+            self._identify_via_fallback,
         ]
-    
+
     def identify_board(self, port: str) -> Optional[dict]:
         """Identify board on specified port."""
         for method in self.identification_methods:
@@ -411,9 +404,9 @@ class BoardIdentifier:
                     return result
             except Exception as e:
                 log.debug(f"Identification method {method.__name__} failed: {e}")
-        
+
         return None
-    
+
     def _identify_via_build_info(self, port: str) -> Optional[dict]:
         """Use MicroPython sys.implementation._build for identification."""
         # Connects to MicroPython REPL
@@ -431,21 +424,23 @@ Used for different flash implementations:
 ```python
 class FlashStrategy:
     """Strategy interface for flash operations."""
-    
+
     def flash(self, port: str, firmware: Path) -> bool:
         """Flash firmware to device."""
         pass
 
+
 class ESPFlashStrategy(FlashStrategy):
     """ESP32/ESP8266 flash strategy."""
-    
+
     def flash(self, port: str, firmware: Path) -> bool:
         # ESP-specific implementation
         pass
 
+
 class RP2040FlashStrategy(FlashStrategy):
     """RP2040 flash strategy."""
-    
+
     def flash(self, port: str, firmware: Path) -> bool:
         # RP2040-specific implementation
         pass
@@ -458,22 +453,16 @@ Used for creating flash implementations:
 ```python
 class FlashFactory:
     """Factory for creating flash implementations."""
-    
+
     @staticmethod
     def create_flasher(port_type: str, port: str, firmware: Path) -> FlashBase:
         """Create appropriate flash implementation."""
-        flashers = {
-            "esp32": ESPFlash,
-            "esp8266": ESPFlash,
-            "rp2": RP2040Flash,
-            "stm32": STM32Flash,
-            "samd": SAMDFlash
-        }
-        
+        flashers = {"esp32": ESPFlash, "esp8266": ESPFlash, "rp2": RP2040Flash, "stm32": STM32Flash, "samd": SAMDFlash}
+
         flasher_class = flashers.get(port_type)
         if not flasher_class:
             raise ValueError(f"Unsupported port type: {port_type}")
-        
+
         return flasher_class(port, firmware)
 ```
 
@@ -484,27 +473,29 @@ Used for progress reporting:
 ```python
 class ProgressObserver:
     """Observer for flash progress updates."""
-    
+
     def update(self, progress: float, message: str):
         """Update progress information."""
         pass
 
+
 class ConsoleProgressObserver(ProgressObserver):
     """Console-based progress observer."""
-    
+
     def update(self, progress: float, message: str):
         print(f"Progress: {progress:.1%} - {message}")
 
+
 class FlashOperation:
     """Flash operation with progress reporting."""
-    
+
     def __init__(self):
         self.observers: List[ProgressObserver] = []
-    
+
     def add_observer(self, observer: ProgressObserver):
         """Add progress observer."""
         self.observers.append(observer)
-    
+
     def _notify_observers(self, progress: float, message: str):
         """Notify all observers of progress."""
         for observer in self.observers:
@@ -518,24 +509,18 @@ Used for database operations:
 ```python
 class BoardRepository:
     """Repository for board data access."""
-    
+
     def __init__(self, session: Session):
         self.session = session
-    
+
     def find_by_id(self, board_id: str, version: str) -> Optional[Board]:
         """Find board by ID and version."""
-        return self.session.query(Board).filter_by(
-            board_id=board_id,
-            version=version
-        ).first()
-    
+        return self.session.query(Board).filter_by(board_id=board_id, version=version).first()
+
     def find_compatible_boards(self, mcu: str, port: str) -> List[Board]:
         """Find boards compatible with MCU and port."""
-        return self.session.query(Board).filter_by(
-            mcu=mcu,
-            port=port
-        ).all()
-    
+        return self.session.query(Board).filter_by(mcu=mcu, port=port).all()
+
     def save(self, board: Board):
         """Save board to database."""
         self.session.add(board)
@@ -549,22 +534,31 @@ class BoardRepository:
 ```python
 class MPFlashError(Exception):
     """Base exception for MPFlash operations."""
+
     pass
+
 
 class BoardNotFoundError(MPFlashError):
     """Raised when board cannot be found or identified."""
+
     pass
+
 
 class FirmwareNotFoundError(MPFlashError):
     """Raised when firmware cannot be found or downloaded."""
+
     pass
+
 
 class FlashError(MPFlashError):
     """Raised when flash operation fails."""
+
     pass
+
 
 class BootloaderError(MPFlashError):
     """Raised when bootloader activation fails."""
+
     pass
 ```
 
@@ -573,6 +567,7 @@ class BootloaderError(MPFlashError):
 ```python
 def safe_board_operation(func):
     """Decorator for safe board operations."""
+
     def wrapper(*args, **kwargs):
         try:
             return func(*args, **kwargs)
@@ -585,7 +580,9 @@ def safe_board_operation(func):
         except Exception as e:
             log.error(f"Unexpected error: {e}")
             raise
+
     return wrapper
+
 
 @safe_board_operation
 def flash_board(port: str, firmware: Path) -> bool:
@@ -600,16 +597,17 @@ def flash_board(port: str, firmware: Path) -> bool:
 ```python
 class LazyFlashModule:
     """Lazy-loaded flash module."""
-    
+
     def __init__(self):
         self._esptool = None
         self._pyusb = None
-    
+
     @property
     def esptool(self):
         """Lazy-load esptool module."""
         if self._esptool is None:
             import esptool
+
             self._esptool = esptool
         return self._esptool
 ```
@@ -620,12 +618,13 @@ class LazyFlashModule:
 from functools import lru_cache
 from cachetools import TTLCache
 
+
 class BoardCache:
     """Cache for board information."""
-    
+
     def __init__(self):
         self.cache = TTLCache(maxsize=100, ttl=300)  # 5 minute TTL
-    
+
     @lru_cache(maxsize=50)
     def get_board_info(self, board_id: str) -> Optional[dict]:
         """Get cached board information."""
@@ -638,18 +637,19 @@ class BoardCache:
 import concurrent.futures
 from typing import List, Callable
 
+
 class ConcurrentFlasher:
     """Flash multiple boards concurrently."""
-    
+
     def __init__(self, max_workers: int = 4):
         self.max_workers = max_workers
-    
+
     def flash_boards(self, flash_tasks: List[Callable]) -> List[bool]:
         """Flash multiple boards concurrently."""
         with concurrent.futures.ThreadPoolExecutor(max_workers=self.max_workers) as executor:
             futures = [executor.submit(task) for task in flash_tasks]
             results = [future.result() for future in concurrent.futures.as_completed(futures)]
-        
+
         return results
 ```
 
@@ -661,17 +661,17 @@ class ConcurrentFlasher:
 def validate_serial_port(port: str) -> bool:
     """Validate serial port format."""
     import re
-    
+
     # Windows: COM1, COM2, etc.
     # Linux: /dev/ttyUSB0, /dev/ttyACM0, etc.
     # macOS: /dev/cu.usbserial-*, /dev/tty.usbserial-*
-    
+
     patterns = [
-        r'^COM\d+$',  # Windows
-        r'^/dev/tty(USB|ACM)\d+$',  # Linux
-        r'^/dev/cu\.[a-zA-Z0-9_-]+$',  # macOS
+        r"^COM\d+$",  # Windows
+        r"^/dev/tty(USB|ACM)\d+$",  # Linux
+        r"^/dev/cu\.[a-zA-Z0-9_-]+$",  # macOS
     ]
-    
+
     return any(re.match(pattern, port) for pattern in patterns)
 ```
 
@@ -682,27 +682,27 @@ def safe_firmware_download(url: str, destination: Path) -> bool:
     """Safely download firmware file."""
     try:
         # Validate URL
-        if not url.startswith(('https://', 'http://')):
+        if not url.startswith(("https://", "http://")):
             raise ValueError("Invalid URL scheme")
-        
+
         # Create secure temporary file
         with tempfile.NamedTemporaryFile(delete=False) as tmp_file:
             response = requests.get(url, stream=True, timeout=30)
             response.raise_for_status()
-            
+
             # Verify content type
-            if not response.headers.get('content-type', '').startswith('application/'):
+            if not response.headers.get("content-type", "").startswith("application/"):
                 raise ValueError("Invalid content type")
-            
+
             # Write to temporary file
             for chunk in response.iter_content(chunk_size=8192):
                 tmp_file.write(chunk)
-            
+
             # Verify file integrity (if checksum available)
             # Move to final destination
             shutil.move(tmp_file.name, destination)
             return True
-            
+
     except Exception as e:
         log.error(f"Download failed: {e}")
         return False
@@ -733,13 +733,9 @@ def safe_firmware_download(url: str, destination: Path) -> bool:
 def mock_board():
     """Mock board for testing."""
     return ConnectedBoard(
-        port="COM3",
-        board_id="TEST_BOARD",
-        board_name="Test Board",
-        mcu="TestMCU",
-        version="v1.25.0",
-        family="micropython"
+        port="COM3", board_id="TEST_BOARD", board_name="Test Board", mcu="TestMCU", version="v1.25.0", family="micropython"
     )
+
 
 @pytest.fixture
 def temp_firmware_dir(tmp_path):
@@ -792,25 +788,25 @@ Default Values
 @dataclass
 class MPFlashConfig:
     """Configuration for MPFlash operations."""
-    
+
     firmware_dir: Path = field(default_factory=lambda: Path.home() / "Downloads" / "firmware")
     database_path: Path = field(default_factory=lambda: Path.home() / ".mpflash" / "mpflash.db")
     log_level: str = "INFO"
     timeout: float = 30.0
     max_concurrent_operations: int = 4
     ignore_ports: List[str] = field(default_factory=list)
-    
+
     @classmethod
-    def from_env(cls) -> 'MPFlashConfig':
+    def from_env(cls) -> "MPFlashConfig":
         """Create configuration from environment variables."""
         config = cls()
-        
+
         if firmware_dir := os.getenv("MPFLASH_FIRMWARE"):
             config.firmware_dir = Path(firmware_dir)
-        
+
         if ignore_ports := os.getenv("MPFLASH_IGNORE"):
             config.ignore_ports = ignore_ports.split()
-        
+
         return config
 ```
 

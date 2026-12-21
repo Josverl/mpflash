@@ -228,38 +228,11 @@ The `mpflash.toml` file should be:
 ```python
 # Example validation schema
 MPFLASH_TOML_SCHEMA = {
-    "firmware": {
-        "board_id": str,
-        "port": str,
-        "version": str,
-        "flash_date": datetime,
-        "description": Optional[str],
-        "custom": bool
-    },
-    "source": {
-        "type": Literal["git", "local", "http"],
-        "url": Optional[str],
-        "filename": str,
-        "hash": str
-    },
-    "source.git": Optional[{
-        "branch": str,
-        "commit": str,
-        "tag": Optional[str],
-        "commits_since_tag": Optional[int]
-    }],
-    "build": Optional[{
-        "toolchain_version": str,
-        "python_version": str,
-        "build_date": datetime,
-        "build_host": str
-    }],
-    "custom": Optional[{
-        "author": str,
-        "organization": Optional[str],
-        "features": List[str],
-        "dependencies": List[str]
-    }]
+    "firmware": {"board_id": str, "port": str, "version": str, "flash_date": datetime, "description": Optional[str], "custom": bool},
+    "source": {"type": Literal["git", "local", "http"], "url": Optional[str], "filename": str, "hash": str},
+    "source.git": Optional[{"branch": str, "commit": str, "tag": Optional[str], "commits_since_tag": Optional[int]}],
+    "build": Optional[{"toolchain_version": str, "python_version": str, "build_date": datetime, "build_host": str}],
+    "custom": Optional[{"author": str, "organization": Optional[str], "features": List[str], "dependencies": List[str]}],
 }
 ```
 
