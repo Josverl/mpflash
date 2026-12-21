@@ -394,9 +394,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
         )
         if not comports:
             serial_filter = ", ".join(params.serial)
-            raise click.UsageError(
-                f"No serial ports matched: {serial_filter}. Check the port name, or use '--serial *' to auto-detect."
-            )
+            raise click.UsageError(f"No serial ports matched: {serial_filter}. Check the port name, or use '--serial *' to auto-detect.")
 
         by_serial = {board.serialport: board for board in detected_boards}
         tasks: FlashTaskList = []
