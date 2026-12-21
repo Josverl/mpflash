@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+
 """Tests for the refactored worklist module."""
 
 from unittest.mock import MagicMock, Mock, patch
@@ -293,6 +295,21 @@ class TestFindFirmwareForBoard:
 class TestCreateManualBoard:
     """Test _create_manual_board function coverage."""
 
+    @pytest.mark.parametrize(
+        "custom, port, cpu",
+        [(False, "esp32", "esp32s3"), (True, "", "esp32s3"), (True, "esp32", "")],
+    )
+    @patch("mpflash.flash.worklist.find_known_board", side_effect=MPFlashError("Board not found"))
+    @patch("mpflash.flash.worklist._find_firmware_for_board")
+    def test_external_board_requires_explicit_metadata(self, mock_find_firmware, mock_find_board, custom, port, cpu):
+        from mpflash.flash.worklist import _create_manual_board
+
+        task = _create_manual_board("COM99", "M5STACK_PAPERCOLOR", "1.30.0-preview", custom, port=port, cpu=cpu)
+
+        assert not task.is_valid
+        assert task.board_id == "M5STACK_PAPERCOLOR"
+        mock_find_firmware.assert_not_called()
+
     @patch("mpflash.flash.worklist.find_known_board")
     @patch("mpflash.flash.worklist._find_firmware_for_board")
     @patch("mpflash.flash.worklist._create_flash_task")
@@ -520,7 +537,7 @@ class TestCreateWorklistBranches:
         assert len(result) == 2
         assert mock_create_manual_board.call_count == 2
         # Verify the port is forwarded to _create_manual_board
-        mock_create_manual_board.assert_any_call("COM1", "ESP32_GENERIC", "1.22.0", False, port="esp32")
+        mock_create_manual_board.assert_any_call("COM1", "ESP32_GENERIC", "1.22.0", False, port="esp32", cpu="")
 
     @patch("mpflash.flash.worklist.create_auto_worklist")
     @patch("mpflash.flash.worklist._filter_connected_comports")

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+
 from pathlib import Path
 from typing import List
 
@@ -416,6 +418,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
             board_id=board_id,
             custom_firmware=params.custom,
             port=params.ports[0] if params.ports else None,
+            cpu=params.cpu,
         )
         if any(task.board.port not in UF2_PORTS for task in tasks):
             raise click.UsageError(f"--volume is only supported for UF2-capable ports ({', '.join(sorted(UF2_PORTS))})")
@@ -435,6 +438,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
             board_id=board_id,
             custom_firmware=params.custom,
             port=params.ports[0] if params.ports else None,
+            cpu=params.cpu,
         )
     elif params.serial == ["*"] and params.boards:
         # Auto mode on detected boards with optional include/ignore filtering
@@ -484,7 +488,9 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
             params.versions[0],
             serial_ports=comports,
             board_id=board_id,
+            custom_firmware=params.custom,
             port=params.ports[0] if params.ports else None,
+            cpu=params.cpu,
         )
     else:
         # Single serial port auto-detection
