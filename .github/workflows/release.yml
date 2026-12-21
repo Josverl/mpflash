@@ -74,6 +74,7 @@ jobs:
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist/mpremoteboard/
+          skip-existing: true
 
   publish-mpflash:
     needs: publish-mpremoteboard

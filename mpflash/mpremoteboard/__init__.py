@@ -114,7 +114,11 @@ class MPRemoteBoard(_CoreMPRemoteBoard):
 
     def _run(self, cmd: List[str], timeout: int, log_errors: bool, no_info: bool, **kwargs):
         """Keep the old module-level runner patch point working."""
-        return run(cmd, timeout, log_errors, no_info, **kwargs)
+        try:
+            return run(cmd, timeout, log_errors, no_info, **kwargs)
+        except TimeoutError as exc:
+            log.debug(str(exc))
+            return ERROR, []
 
     def set_board_info_toml(self, timeout: int = DEFAULT_TIMEOUT) -> None:
         try:

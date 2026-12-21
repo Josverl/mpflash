@@ -231,13 +231,17 @@ class MPRemoteBoard:
         - ConnectionError: If failed to get mcu_info for the serial port.
         """
 
-        rc, result = self.run_command(
-            ["run", str(HERE / "mpy_fw_info.py")],
-            no_info=True,
-            timeout=timeout,
-            resume=resume,
-            log_errors=log_errors,
-        )
+        try:
+            rc, result = self.run_command_once(
+                ["run", str(HERE / "mpy_fw_info.py")],
+                no_info=True,
+                timeout=timeout,
+                resume=resume,
+                log_errors=log_errors,
+            )
+        except (TimeoutError, UnicodeDecodeError) as exc:
+            self.connected = False
+            raise ConnectionError(f"Failed to get mcu_info for {self.serialport}") from exc
         if rc not in (0, 1):  ## WORKAROUND - SUDDEN RETURN OF 1 on success
             self._log.debug(f"rc: {rc}, result: {result}")
             raise ConnectionError(f"Failed to get mcu_info for {self.serialport}")
@@ -481,6 +485,7 @@ class MPRemoteBoard:
 
         # Combine instance attributes, readable properties, and private attributes
         data = {**self.__dict__, **get_properties(self)}
+        data.pop("_log", None)
 
         # remove the path and firmware attibutes from the json output as they are always empty
         del data["_board_id"]  # dup of board_id

@@ -154,7 +154,7 @@ def run(
             log.info(clean_line)
 
     try:
-        while len(finished_streams) < 2:
+        while len(finished_streams) < 2 or proc.poll() is None:
             if failure is not None:
                 terminate()
             elif deadline is not None and time.monotonic() >= deadline:
