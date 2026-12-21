@@ -262,6 +262,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
     import mpflash.mpboard_id as mpboard_id
     from mpflash.ask_input import ask_missing_params
     from mpflash.connected import connected_ports_boards_variants
+    from mpflash.db.models import Board
     from mpflash.flash import flash_tasks
     from mpflash.flash.worklist import FlashTask, FlashTaskList, create_worklist
     from mpflash.list import show_mcus
@@ -408,6 +409,35 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
             tasks.append(FlashTask(board=board, firmware=None))
         return tasks
 
+    def _direct_board_metadata(params: FlashParams) -> Board | None:
+        if not params.boards or params.boards[0] in {"?", "*"}:
+            return None
+        board_id = params.boards[0]
+        if params.variant and params.variant not in {"?", "-"}:
+            board_id = f"{board_id}-{params.variant}"
+        try:
+            info = mpboard_id.find_known_board(board_id, port=params.ports[0] if params.ports else "")
+        except MPFlashError:
+            log.debug(f"No catalog metadata for direct firmware board {board_id}")
+            return None
+        if params.ports and info.port not in params.ports:
+            return None
+        return info
+
+    def _apply_direct_board_metadata(tasks: FlashTaskList, params: FlashParams, info: Board | None) -> None:
+        for task in tasks:
+            board = task.board
+            if params.ports:
+                board.port = params.ports[0]
+            elif info and not board.port:
+                board.port = info.port
+            if params.cpu:
+                board.cpu = params.cpu
+            elif info and not board.cpu:
+                board.cpu = info.mcu
+            if info and not board.description:
+                board.description = info.description
+
     firmware_file = kwargs.pop("firmware_file", None)
     firmware_url = kwargs.pop("firmware_url", "")
 
@@ -452,8 +482,6 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
     direct_firmware = _prepare_direct_firmware(firmware_file, firmware_url, params.ports, not params.boards)
     if direct_firmware:
         params.custom = True
-        if not params.ports and direct_firmware.inferred_port:
-            params.ports = [direct_firmware.inferred_port]
         if not params.boards:
             if not direct_firmware.inferred_board or (params.ports and direct_firmware.inferred_port not in params.ports):
                 params.boards = ["?"]
@@ -505,6 +533,12 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
     elif params.boards:
         mpboard_id.resolve_board_ids(params)
 
+    direct_board_info = _direct_board_metadata(params) if direct_firmware else None
+    if direct_firmware and not params.ports:
+        direct_port = direct_board_info.port if direct_board_info and direct_board_info.port else direct_firmware.inferred_port
+        if direct_port:
+            params.ports = [direct_port]
+
     # If detection failed and the board is selected interactively, treat that
     # selection as an explicit manual target. Do not probe the same device
     # again after the user supplied its board and port.
@@ -524,6 +558,8 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
         ctx.exit(2)
     assert isinstance(params, FlashParams)
     board_specified = board_specified or board_selected_interactively
+    if direct_firmware:
+        direct_board_info = _direct_board_metadata(params)
 
     if len(params.versions) > 1:
         log.error(f"Only one version can be flashed at a time, not {params.versions}")
@@ -606,6 +642,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
 
     if direct_firmware and not params.volumes:
         tasks = _create_direct_firmware_tasks(params, all_boards)
+        _apply_direct_board_metadata(tasks, params, direct_board_info)
     elif params.volumes:
         # Explicit UF2 mount path(s) for boards already in bootloader mode.
         if not params.boards:
@@ -619,6 +656,8 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
             port=params.ports[0] if params.ports else None,
             cpu=params.cpu,
         )
+        if direct_firmware:
+            _apply_direct_board_metadata(tasks, params, direct_board_info)
         if any(task.board.port not in UF2_PORTS for task in tasks):
             raise click.UsageError(f"--volume is only supported for UF2-capable ports ({', '.join(sorted(UF2_PORTS))})")
     elif len(params.versions) == 1 and len(params.boards) == 1 and params.serial == ["*"]:

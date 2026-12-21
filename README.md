@@ -74,7 +74,8 @@ Common options are:
 Use `mpflash flash --file /path/to/firmware.bin` to flash a local file.
 MPFlash infers the board from a MicroPython build directory or a matching
 catalog board ID in the filename, and prompts when it cannot identify one.
-Specify `--board` to override the inferred board.
+Specify `--board` to override the inferred board. For known boards, the catalog
+provides the port and CPU unless explicitly overridden with `--port` or `--cpu`.
 
 **Downloading firmware:**
 `mpflash download` will download the latest stable firmware for all connected boards, or a specific board if specified. It will download the firmware from the official MicroPython website and save it in your `Downloads/firmware` directory.  
