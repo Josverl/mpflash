@@ -176,7 +176,7 @@ DOWNLOAD_TIMEOUT = (10, 120)
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
     default=None,
     show_default=False,
-    help="Flash directly from a local firmware file.",
+    help="Flash directly from a local firmware file; infer the board from its filename or build path when possible.",
     metavar="FIRMWARE_FILE",
 )
 @click.option(
@@ -285,13 +285,10 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
         board, variant = board_id.split("-", 1)
         return board, variant
 
-    def _requires_board_prompt(inferred_port: str, inferred_board: str, inferred_variant: str) -> bool:
-        """Check whether inferred firmware metadata is sufficient to choose a board."""
-        return not inferred_board or (inferred_port == "esp32" and not inferred_variant)
-
-    def _infer_port_board_variant(source_hint: str) -> tuple[str, str, str]:
+    def _infer_port_board_variant(source_hint: str, selected_ports: list[str], infer_board: bool) -> tuple[str, str, str]:
         """Infer port, board, and variant from a firmware path or URL."""
         from mpflash.custom.naming import port_and_boardid_from_path
+        from mpflash.mpboard_id.known import board_id_ports
 
         parsed = urlparse(source_hint)
         path = unquote(parsed.path) if parsed.scheme in {"http", "https"} else source_hint
@@ -303,11 +300,19 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
             board, variant = _split_board_variant(build_match.group(2), port=port)
             return port, board, variant
 
-        detected_port, detected_board = port_and_boardid_from_path(Path(normalized))
-        if not detected_port:
-            return "", "", ""
-        board, variant = _split_board_variant(detected_board or "", port=detected_port)
-        return detected_port, board, variant
+        firmware_path = Path(normalized)
+        detected_port, _ = port_and_boardid_from_path(firmware_path)
+        if not infer_board:
+            return detected_port or "", "", ""
+        stem = re.sub(r"-(?:\d{8}(?:-|$)|v\d+\.\d+).*", "", firmware_path.stem, flags=re.IGNORECASE)
+        matches = board_id_ports(stem)
+        if selected_ports:
+            matches = {(board_id, port) for board_id, port in matches if port in selected_ports}
+        if len(matches) == 1:
+            board_id, port = matches.pop()
+            board, variant = _split_board_variant(board_id, port=port)
+            return port, board, variant
+        return detected_port or "", "", ""
 
     def _download_firmware_url(url: str) -> Path:
         """Download a URL to a temporary firmware file."""
@@ -331,7 +336,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
                 raise click.UsageError(f"Failed to download firmware from URL: {exc}") from None
             raise
 
-    def _prepare_direct_firmware(path: Path | None, url: str) -> DirectFirmwareInfo | None:
+    def _prepare_direct_firmware(path: Path | None, url: str, selected_ports: list[str], infer_board: bool) -> DirectFirmwareInfo | None:
         """Validate a direct firmware source and infer its board metadata."""
         if not path and not url:
             return None
@@ -341,13 +346,13 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
             firmware_path = path.expanduser().resolve()
             if not firmware_path.is_file():
                 raise click.UsageError(f"Firmware file not found: {firmware_path}")
-            source_hint = firmware_path.as_posix()
-            inferred_port, inferred_board, inferred_variant = _infer_port_board_variant(source_hint)
+            source_hint = path.expanduser().absolute().as_posix()
+            inferred_port, inferred_board, inferred_variant = _infer_port_board_variant(source_hint, selected_ports, infer_board)
             return DirectFirmwareInfo(firmware_path, source_hint, inferred_port, inferred_board, inferred_variant)
 
         if urlparse(url).scheme not in {"http", "https"}:
             raise click.UsageError("Invalid --url. Only http:// or https:// URLs are supported.")
-        inferred_port, inferred_board, inferred_variant = _infer_port_board_variant(url)
+        inferred_port, inferred_board, inferred_variant = _infer_port_board_variant(url, selected_ports, infer_board)
         return DirectFirmwareInfo(None, url, inferred_port, inferred_board, inferred_variant)
 
     def _attach_direct_firmware(
@@ -446,22 +451,22 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
     params.ignore = list(params.ignore)
     params.volumes = list(params.volumes)
     params.bootloader = BootloaderMethod(params.bootloader)
-    direct_firmware = _prepare_direct_firmware(firmware_file, firmware_url)
+    direct_firmware = _prepare_direct_firmware(firmware_file, firmware_url, params.ports, not params.boards)
     if direct_firmware:
         params.custom = True
         if not params.ports and direct_firmware.inferred_port:
             params.ports = [direct_firmware.inferred_port]
         if not params.boards:
-            if _requires_board_prompt(
-                direct_firmware.inferred_port,
-                direct_firmware.inferred_board,
-                direct_firmware.inferred_variant,
-            ):
+            if not direct_firmware.inferred_board or (params.ports and direct_firmware.inferred_port not in params.ports):
                 params.boards = ["?"]
             else:
                 params.boards = [direct_firmware.inferred_board]
                 if direct_firmware.inferred_variant and not params.variant:
                     params.variant = direct_firmware.inferred_variant
+                detected_id = direct_firmware.inferred_board
+                if direct_firmware.inferred_variant:
+                    detected_id += f"-{direct_firmware.inferred_variant}"
+                log.info(f"Detected board ID {detected_id} from firmware path")
     reflash_commands: List[str] = []
 
     # --erase and --format are mutually exclusive; only one makes sense at a time.
@@ -513,6 +518,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
             params,
             ask_board=params.boards == ["?"],
             ask_for_port=not params.ports,
+            use_existing_port=True,
         )
     else:
         params = ask_missing_params(params)

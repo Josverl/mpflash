@@ -707,6 +707,159 @@ def test_flash_direct_file_infers_esp32_board_variant(mocker: MockerFixture, tmp
     assert task.firmware.firmware_file == str(firmware_path)
 
 
+@pytest.mark.parametrize(
+    "relative_path,board_id",
+    [
+        ("ESP32_GENERIC_C6-20261216-v1.30.0-preview.478.g2c0bd59892.bin", "ESP32_GENERIC_C6"),
+        ("micropython/ports/esp32/build-ESP32_GENERIC_C5/firmware.bin", "ESP32_GENERIC_C5"),
+        ("ESP32_GENERIC-SPIRAM-20261216-v1.30.0.bin", "ESP32_GENERIC-SPIRAM"),
+    ],
+)
+def test_flash_direct_file_uses_clear_board_match(relative_path: str, board_id: str, mocker: MockerFixture, tmp_path: Path, session_fx):
+    from mpflash.db.models import Board
+
+    Board.insert_many(
+        [
+            {"board_id": name, "version": "v9.99.0", "port": "esp32"}
+            for name in ("ESP32_GENERIC", "ESP32_GENERIC_C6", "ESP32_GENERIC-SPIRAM")
+        ]
+    ).on_conflict_ignore().execute()
+    firmware_path = tmp_path / relative_path
+    firmware_path.parent.mkdir(parents=True, exist_ok=True)
+    firmware_path.write_bytes(b"firmware")
+    mocker.patch("mpflash.cli_flash.filtered_comports", return_value=["COM8"])
+    m_flash = mocker.patch("mpflash.flash.flash_tasks", return_value=[MPRemoteBoard("COM8")])
+    mocker.patch("mpflash.list.show_mcus")
+    ask = mocker.patch("mpflash.ask_input.ask_missing_params", side_effect=lambda params, **kwargs: params)
+    info = mocker.patch("mpflash.cli_flash.log.info")
+
+    result = CliRunner().invoke(cli_main.cli, ["flash", "--serial", "COM8", "--file", str(firmware_path)])
+
+    assert result.exit_code == 0, result.output
+    assert ask.call_args.kwargs["ask_board"] is False
+    info.assert_any_call(f"Detected board ID {board_id} from firmware path")
+    task = m_flash.call_args.args[0][0]
+    assert task.board.board_id == board_id
+    assert task.board.port == "esp32"
+    assert task.firmware.firmware_file == str(firmware_path)
+
+
+def test_flash_direct_file_prompts_for_unknown_board(mocker: MockerFixture, tmp_path: Path, session_fx):
+    firmware_path = tmp_path / "ESP32_UNKNOWN-20261216-v1.30.0.bin"
+    firmware_path.write_bytes(b"firmware")
+    mocker.patch("mpflash.cli_flash.filtered_comports", return_value=["COM8"])
+    mocker.patch("mpflash.flash.flash_tasks", return_value=[MPRemoteBoard("COM8")])
+    mocker.patch("mpflash.list.show_mcus")
+    ask = mocker.patch("mpflash.ask_input.ask_missing_params", side_effect=lambda params, **kwargs: params)
+
+    result = CliRunner().invoke(cli_main.cli, ["flash", "--serial", "COM8", "--file", str(firmware_path)])
+
+    assert result.exit_code == 0, result.output
+    assert ask.call_args.kwargs["ask_board"] is True
+
+
+def test_flash_direct_file_board_prompt_uses_selected_port(mocker: MockerFixture, tmp_path: Path, session_fx):
+    firmware_path = tmp_path / "unknown.bin"
+    firmware_path.write_bytes(b"firmware")
+    mocker.patch("mpflash.cli_flash.filtered_comports", return_value=["COM8"])
+    m_flash = mocker.patch("mpflash.flash.flash_tasks", return_value=[MPRemoteBoard("COM8")])
+    mocker.patch("mpflash.list.show_mcus")
+    mocker.patch("mpflash.ask_input._resolve_versions", return_value=[])
+    mocker.patch("mpflash.ask_input.known_board_variants_dict", return_value={"RPI_PICO": ""})
+    mocker.patch("mpflash.ask_input._board_availability_notice", return_value="")
+    ask = mocker.patch("mpflash.ask_input._ask_with_completion", return_value="RPI_PICO")
+
+    result = CliRunner().invoke(cli_main.cli, ["flash", "--serial", "COM8", "--port", "rp2", "--file", str(firmware_path)])
+
+    assert result.exit_code == 0, result.output
+    ask.assert_called_once_with("RP2 board to flash?", ["RPI_PICO"])
+    task = m_flash.call_args.args[0][0]
+    assert (task.board.port, task.board.board_id) == ("rp2", "RPI_PICO")
+
+
+def test_flash_direct_file_infers_board_from_symlink_name(mocker: MockerFixture, tmp_path: Path, session_fx):
+    from mpflash.db.models import Board
+
+    Board.insert(board_id="ESP32_GENERIC_C6", version="v9.99.0", port="esp32").on_conflict_ignore().execute()
+    firmware_path = tmp_path / "firmware.bin"
+    firmware_path.write_bytes(b"firmware")
+    link = tmp_path / "ESP32_GENERIC_C6-v1.30.0.bin"
+    try:
+        link.symlink_to(firmware_path)
+    except OSError as exc:
+        pytest.skip(f"Symlinks unavailable: {exc}")
+    mocker.patch("mpflash.cli_flash.filtered_comports", return_value=["COM8"])
+    m_flash = mocker.patch("mpflash.flash.flash_tasks", return_value=[MPRemoteBoard("COM8")])
+    mocker.patch("mpflash.list.show_mcus")
+    ask = mocker.patch("mpflash.ask_input.ask_missing_params", side_effect=lambda params, **kwargs: params)
+
+    result = CliRunner().invoke(cli_main.cli, ["flash", "--serial", "COM8", "--file", str(link)])
+
+    assert result.exit_code == 0, result.output
+    assert ask.call_args.kwargs["ask_board"] is False
+    assert m_flash.call_args.args[0][0].board.board_id == "ESP32_GENERIC_C6"
+    assert m_flash.call_args.args[0][0].firmware.firmware_file == str(firmware_path)
+
+
+@pytest.mark.parametrize(
+    "filename,extra_args,expected_board,ask_board",
+    [
+        ("TEST_CONFLICT-v1.30.0.bin", [], None, True),
+        ("TEST_CONFLICT-v1.30.0.bin", ["--port", "rp2"], "TEST_CONFLICT", False),
+        ("ESP32_GENERIC_C6-v1.30.0.bin", ["--port", "rp2"], None, True),
+        ("ESP32_GENERIC_C6-v1.30.0.bin", ["--board", "OVERRIDE", "--port", "esp32"], "OVERRIDE", False),
+        ("ESP32_GENERIC_C6_EXTRA-v1.30.0.bin", [], None, True),
+    ],
+)
+def test_flash_direct_file_ambiguity_and_explicit_selection(
+    filename: str, extra_args: list[str], expected_board: str | None, ask_board: bool, mocker: MockerFixture, tmp_path: Path, session_fx
+):
+    from mpflash.db.models import Board
+
+    Board.insert_many(
+        [
+            {"board_id": "TEST_CONFLICT", "version": "v9.99.0", "port": "esp32"},
+            {"board_id": "TEST_CONFLICT", "version": "v9.99.1", "port": "rp2"},
+            {"board_id": "ESP32_GENERIC_C6", "version": "v9.99.0", "port": "esp32"},
+        ]
+    ).on_conflict_ignore().execute()
+    firmware_path = tmp_path / filename
+    firmware_path.write_bytes(b"firmware")
+    mocker.patch("mpflash.cli_flash.filtered_comports", return_value=["COM8"])
+    m_flash = mocker.patch("mpflash.flash.flash_tasks", return_value=[MPRemoteBoard("COM8")])
+    mocker.patch("mpflash.list.show_mcus")
+    ask = mocker.patch("mpflash.ask_input.ask_missing_params", side_effect=lambda params, **kwargs: params)
+
+    result = CliRunner().invoke(cli_main.cli, ["flash", "--serial", "COM8", "--file", str(firmware_path), *extra_args])
+
+    assert result.exit_code == 0, result.output
+    assert ask.call_args.kwargs["ask_board"] is ask_board
+    if expected_board:
+        assert m_flash.call_args.args[0][0].board.board_id == expected_board
+
+
+def test_flash_direct_url_infers_board_from_url_filename(mocker: MockerFixture, session_fx):
+    from mpflash.db.models import Board
+
+    Board.insert(board_id="ESP32_GENERIC_C6", version="v9.99.0", port="esp32").on_conflict_ignore().execute()
+    response = mocker.Mock()
+    response.iter_content.return_value = [b"firmware"]
+    mocker.patch("requests.get", return_value=response)
+    mocker.patch("mpflash.cli_flash.filtered_comports", return_value=["COM8"])
+    m_flash = mocker.patch("mpflash.flash.flash_tasks", return_value=[MPRemoteBoard("COM8")])
+    mocker.patch("mpflash.list.show_mcus")
+    ask = mocker.patch("mpflash.ask_input.ask_missing_params", side_effect=lambda params, **kwargs: params)
+
+    result = CliRunner().invoke(
+        cli_main.cli,
+        ["flash", "--serial", "COM8", "--url", "https://example.com/ESP32_GENERIC_C6-v1.30.0.bin?download=1"],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert ask.call_args.kwargs["ask_board"] is False
+    assert m_flash.call_args.args[0][0].board.board_id == "ESP32_GENERIC_C6"
+
+
 def test_flash_direct_url_cleans_temporary_firmware_on_error(mocker: MockerFixture):
     class FakeResponse:
         def raise_for_status(self):

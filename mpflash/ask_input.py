@@ -163,6 +163,7 @@ def ask_missing_params(
     *,
     ask_board: bool = True,
     ask_for_port: bool = False,
+    use_existing_port: bool = False,
 ) -> ParamType:
     """
     Asks the user for parameters not supplied on the command line and returns updated params.
@@ -173,6 +174,7 @@ def ask_missing_params(
 
     Args:
         params: The parameters to be updated.
+        use_existing_port: Reuse a single selected port when prompting for a board.
 
     Returns:
         The updated parameters, or an empty list if the user cancelled.
@@ -233,10 +235,12 @@ def ask_missing_params(
 
     # Port, board(s), and variant
     if needs_board:
+        selected_port = params.ports[0] if use_existing_port and len(params.ports) == 1 and params.ports[0] != "?" else ""
         port, boards, variant = ask_port_board_variant(
             multi_select=multi_select,
             action=action,
             answers=answers,
+            selected_port=selected_port,
         )
         if port is None or boards is None:
             return []  # type: ignore
@@ -369,6 +373,7 @@ def ask_port_board_variant(
     multi_select: bool,
     action: str,
     answers: dict,
+    selected_port: str = "",
 ) -> Tuple[Optional[str], Optional[List[str]], Optional[str]]:
     """
     Ask for MicroPython port, board (with variant), interactively.
@@ -385,6 +390,7 @@ def ask_port_board_variant(
         multi_select: True for download (multiple boards), False for flash.
         action: ``'flash'`` or ``'download'``.
         answers: Current answers dict supplying version context for filtering.
+        selected_port: Previously selected port, if its prompt can be skipped.
 
     Returns:
         ``(port, boards, variant)`` where *boards* is a list of base board
@@ -397,19 +403,21 @@ def ask_port_board_variant(
     _console = Console()
 
     # --- Port -----------------------------------------------------------
-    ports = known_ports()
-    if not ports:
-        log.warning("No known ports found in database.")
-        return None, None, None
+    port = selected_port
+    if not port:
+        ports = known_ports()
+        if not ports:
+            log.warning("No known ports found in database.")
+            return None, None, None
 
-    port_meta = _port_meta(ports)
-    port = _ask_with_completion(
-        f"Port to {action}?",
-        ports,
-        meta=port_meta,
-    )
-    if not port or port not in ports:
-        return None, None, None
+        port_meta = _port_meta(ports)
+        port = _ask_with_completion(
+            f"Port to {action}?",
+            ports,
+            meta=port_meta,
+        )
+        if not port or port not in ports:
+            return None, None, None
 
     # --- Board + variant -----------------------------------------------
     answers_with_port = {**answers, "port": port}

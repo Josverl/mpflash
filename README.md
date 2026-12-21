@@ -71,6 +71,11 @@ Common options are:
  - `--board` to specify which firmware to flash to a single board
  - `--variant` to specify a specific variant of the board
 
+Use `mpflash flash --file /path/to/firmware.bin` to flash a local file.
+MPFlash infers the board from a MicroPython build directory or a matching
+catalog board ID in the filename, and prompts when it cannot identify one.
+Specify `--board` to override the inferred board.
+
 **Downloading firmware:**
 `mpflash download` will download the latest stable firmware for all connected boards, or a specific board if specified. It will download the firmware from the official MicroPython website and save it in your `Downloads/firmware` directory.  
 When a board is specified for which multiple variants are available, all variants will be downloaded.
