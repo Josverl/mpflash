@@ -514,7 +514,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
     if direct_firmware:
         params = ask_missing_params(
             params,
-            ask_board=params.boards == ["?"],
+            ask_board=params.boards == ["?"] or params.variant == "?",
             ask_for_port=not params.ports,
             use_existing_port=True,
         )
@@ -716,6 +716,16 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
             )
         elif not params.custom:
             jid.ensure_firmware_downloaded_tasks(tasks, version=params.versions[0], force=params.force)
+
+        if direct_firmware and flash_method != FlashMethod.AUTO:
+            from mpflash.flash.registry import get_backend
+
+            backend = get_backend(flash_method.value)
+            if backend and backend.supported_formats and firmware_path.suffix.lower() not in backend.supported_formats:
+                raise click.UsageError(
+                    f"Backend {flash_method.value!r} cannot flash the explicitly supplied firmware "
+                    f"{firmware_path.name!r}; supported formats: {list(backend.supported_formats)}."
+                )
 
         flashed = flash_tasks(
             tasks,

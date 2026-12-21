@@ -94,7 +94,7 @@ def port_and_boardid_from_path(firmware_path: Path) -> Tuple[Optional[str], Opti
         if filename_stem:
             # Remove common version/build suffixes (e.g., -v1.28.0, -20250510, _v1_21_0)
             # Keep the first part that looks like a board ID
-            board_id = re.sub(r"[-_]v?\d+.*$", "", filename_stem, flags=re.IGNORECASE)
+            board_id = re.sub(r"[-_](?:v\d+[._]\d+|\d{8}(?:[-_]|$)).*$", "", filename_stem, flags=re.IGNORECASE)
             if board_id:
                 return port, board_id
         return port, None
