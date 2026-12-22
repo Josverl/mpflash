@@ -66,36 +66,20 @@ check-packages: build test-mpremoteboard-wheel
 
 # -----------------------------------------------------------------------------------------------
 # Release process
-# Pushing a `v*` tag triggers .github/workflows/release.yml, which builds the sdist + wheel,
-# publishes to PyPI using trusted publishing (OIDC, no token) and creates a GitHub release
-# with auto-generated notes. Use `just release` to cut a release; do not publish manually.
+# Package-specific tags trigger the GitHub release workflow; nothing is published locally.
+# Commit the desired versions and all other changes before running a publish recipe.
 # -----------------------------------------------------------------------------------------------
+publish: publish-mpflash
 
-# run tests, bump the version, then commit, tag and push - triggering the PyPI release
-# bump = major | minor | patch (default) | stable | alpha | beta | rc | post | dev
-[confirm("Run tests, bump the version and push a new tag? This triggers a PyPI release. Continue?")]
-release bump="patch":
-  just test
-  uv version --bump {{bump}}
-  git add pyproject.toml uv.lock
-  git commit -m "Release v$(uv version --short)"
-  git tag -a "v$(uv version --short)" -m "Release v$(uv version --short)"
-  git push --follow-tags --force
+# Push the committed MPFlash version tag; a compatible mpremoteboard must be on PyPI.
+[confirm("Push the mpflash release tag and trigger GitHub Actions?")]
+publish-mpflash:
+  uv run --isolated --no-project python scripts/release.py mpflash
 
-[confirm("Publish both workspace packages to PyPI? Continue?")]
-publish: build
-  uv publish "dist/mpremoteboard/*"
-  uv publish "dist/mpflash/*"
-
-# publish only MPFlash; its required mpremoteboard version must already exist
-[confirm("Publish only mpflash to PyPI? Continue?")]
-publish-mpflash: build-mpflash
-  uv publish "dist/mpflash/*"
-
-# publish only the standalone board package
-[confirm("Publish only mpremoteboard to PyPI? Continue?")]
-publish-mpremoteboard: build-mpremoteboard
-  uv publish "dist/mpremoteboard/*"
+# Push the committed standalone package version tag.
+[confirm("Push the mpremoteboard release tag and trigger GitHub Actions?")]
+publish-mpremoteboard:
+  uv run --isolated --no-project python scripts/release.py mpremoteboard
 
 # delete and regen the lockfile - useful in merge conficts
 lock:

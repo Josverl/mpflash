@@ -577,10 +577,9 @@ environment.
 
 ### Build Combined or Individual Distributions
 
-Build artifacts are written to separate directories so that an individual
-publish command cannot accidentally upload the other project. Each recipe
-cleans only its package-specific output directory first, preventing stale
-versions from being included in a later wildcard publish:
+Build artifacts are written to separate directories. Each recipe cleans only
+its package-specific output directory first, preventing stale versions from
+being included in a local test:
 
 ```bash
 just build                # both packages
@@ -639,56 +638,57 @@ the local wheel directory before consulting the package index. The `just`
 recipe implements the same operation with Python so it behaves consistently
 under Bash and PowerShell.
 
-### Publish Combined or Individual Distributions
+### Publish Individual Distributions
 
-Publication is not part of normal development. Before publishing, run
-`just test` and `just check-packages`, verify both versions, and confirm that
-the changelog is current.
+Publication is not part of normal development. Before publishing, run the
+relevant tests and `just check-packages`, verify the package version, and
+confirm that the changelog is current.
 
 ```bash
-just publish-mpremoteboard  # publish only the dependency package
-just publish-mpflash        # publish only MPFlash
-just publish                # publish both, mpremoteboard first
+just publish-mpremoteboard  # trigger the standalone package's release
+just publish-mpflash        # trigger MPFlash's release
+just publish                # alias for publish-mpflash
 ```
 
-MPFlash uses a versioned `mpremoteboard` dependency, so that exact
-`mpremoteboard` version must already be available from the target index before
-publishing or installing MPFlash. `just publish` enforces the correct upload
-order. The individual recipes are intended for retries or package-specific
-releases and prompt before uploading.
+Each recipe prompts, requires a clean working tree, and pushes only the selected
+package's tag to `origin`. It does not publish from the local machine. To
+release both packages, release `mpremoteboard` first, wait for its workflow to
+succeed, and then release MPFlash.
 
 ## Release Process
 
 ### Version Bumping & Tagging
 
-MPFlash uses semantic versioning and releases are automated via GitHub Actions.
-Pushing a `v*` tag triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml),
-which builds both workspace distributions with `--no-sources`, verifies their
-published metadata, publishes `mpremoteboard` before `mpflash` via trusted
-publishing, and creates one GitHub release with generated notes.
+Each package has an independent version and tag: `vX.Y.Z` for MPFlash and
+`mpremoteboard-vX.Y.Z` for the standalone package. Pushing either tag triggers
+[`.github/workflows/release.yml`](../.github/workflows/release.yml), which
+checks the tag against the selected distribution's version, builds and publishes
+only that distribution with trusted publishing, and creates its GitHub release.
+The workflow requires a non-yanked PyPI `mpremoteboard` release satisfying the
+dependency declared by MPFlash; it does not require the workspace version to
+match.
 
 Configure a trusted publisher for each PyPI project using this repository, the
 `release.yml` workflow, and the `pypi` environment. The workflow never publishes
-from local source builds or pull requests. Because PyPI publication is not
-atomic, a failed `mpflash` publication must be recovered by rerunning that job
-after the `mpremoteboard` upload succeeds; do not upload the dependency again.
-The exact `mpremoteboard` version required by the built MPFlash metadata must be
-available on PyPI before the MPFlash job can install or publish it.
+from local source builds or pull requests. If publication fails, resolve the
+problem and rerun the affected workflow job. PyPI does not allow overwriting an
+already uploaded file; investigate partial uploads before retrying.
 
-Use the `just release` recipe to cut a release. It runs in the safe order - tests
-first, then version bump and tag push:
+Bump and commit each package independently, then trigger its release:
 
 ```bash
-just release           # next patch version (default)
-just release dev       # next dev prerelease
-just release minor     # next minor version
-just release major     # next major version
+uv version --package mpflash --bump patch
+uv version --package mpremoteboard --bump patch
+# Commit the selected version changes and uv.lock, then:
+just publish-mpflash
+# or: just publish-mpremoteboard
 ```
 
-This runs both workspace test suites, then `uv version --bump <bump>`, commits the change,
-creates an annotated `vX.Y.Z` tag and pushes it with `git push --follow-tags`.
-Accepted bump values: `major`, `minor`, `patch`, `stable`, `alpha`, `beta`, `rc`,
-`post`, `dev`.
+The publish recipes do not bump versions, commit, or test automatically.
+Accepted `uv version --bump` values include `major`, `minor`, `patch`, `stable`,
+`alpha`, `beta`, `rc`, `post`, and `dev`. If a tag push fails, the local tag
+remains; after resolving the error, push that specific tag to `origin` rather
+than creating it again.
 
 ### Changelog
 
@@ -715,16 +715,14 @@ Update the changelog for releases:
 
 ### Pre-release Checklist
 
-Before running `just release`:
+Before running a publish recipe:
 
 - [ ] Documentation updated
 - [ ] Changelog updated
 - [ ] `just test` and `just check-packages` pass
-- [ ] The required `mpremoteboard` version is already published
+- [ ] A compatible `mpremoteboard` version is already published, for an MPFlash release
 - [ ] Correct bump chosen (no breaking changes without a major version bump)
-- [ ] On the branch you intend to release from
-
-`just release` then runs the tests, bumps the version and pushes the tag for you.
+- [ ] All release changes are committed and the working tree is clean
 
 ## Getting Help
 

@@ -4,14 +4,24 @@ on:
   push:
     tags:
       - "v*"
-
-# A tag push triggers one coordinated release for both distributions.
+      - "mpremoteboard-v*"
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      package: ${{ steps.package.outputs.package }}
     steps:
       - uses: actions/checkout@v7
+
+      - name: Select distribution
+        id: package
+        run: |
+          case "$GITHUB_REF_NAME" in
+            mpremoteboard-v*) echo "package=mpremoteboard" >> "$GITHUB_OUTPUT" ;;
+            v*) echo "package=mpflash" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unsupported release tag: $GITHUB_REF_NAME" >&2; exit 1 ;;
+          esac
 
       - name: Install uv
         uses: astral-sh/setup-uv@v7
@@ -19,128 +29,54 @@ jobs:
           python-version: "3.14"
           enable-cache: true
 
-      - name: Build both distributions
-        run: |
-          rm -rf dist/mpremoteboard dist/mpflash
-          uv build --package mpremoteboard --no-sources --out-dir dist/mpremoteboard
-          uv build --package mpflash --no-sources --out-dir dist/mpflash
+      - name: Build distribution
+        env:
+          PACKAGE: ${{ steps.package.outputs.package }}
+        run: uv build --package "$PACKAGE" --no-sources --out-dir dist
 
-      - name: Verify distribution metadata
-        run: |
-          uv run --isolated --no-project python - <<'PY'
-          import json
-          from email.parser import Parser
-          from io import BytesIO
-          from pathlib import Path
-          from urllib.error import HTTPError
-          from urllib.request import urlopen
-          from zipfile import ZipFile
+      - name: Verify release metadata and dependencies
+        env:
+          PACKAGE: ${{ steps.package.outputs.package }}
+        run: uv run --isolated --no-project --with packaging python scripts/verify_release.py "$PACKAGE" "$GITHUB_REF_NAME" dist
 
-          def metadata(path: Path):
-              with ZipFile(path) as archive:
-                  name = next(item for item in archive.namelist() if item.endswith(".dist-info/METADATA"))
-                  return Parser().parsestr(archive.read(name).decode())
-
-          def contents(source):
-              # WHEEL and RECORD vary with the build backend version, not with the package sources.
-              with ZipFile(source) as archive:
-                  return {
-                      name: archive.read(name)
-                      for name in archive.namelist()
-                      if not name.endswith((".dist-info/WHEEL", ".dist-info/RECORD"))
-                  }
-
-          board_wheel = next(Path("dist/mpremoteboard").glob("*.whl"))
-          board_metadata = metadata(board_wheel)
-          flash_metadata = metadata(next(Path("dist/mpflash").glob("*.whl")))
-          assert board_metadata["Name"] == "mpremoteboard"
-          assert flash_metadata["Name"] == "mpflash"
-          board_requirements = board_metadata.get_all("Requires-Dist") or []
-          flash_requirements = flash_metadata.get_all("Requires-Dist") or []
-          assert not any("workspace" in requirement.lower() for requirement in board_requirements + flash_requirements)
-          board_version = board_metadata["Version"]
-          assert f"mpremoteboard=={board_version}" in flash_requirements, f"mpflash must pin mpremoteboard=={board_version}"
-          assert not any(requirement.startswith("mpflash") for requirement in board_requirements)
-          print("Verified package names and versioned cross-package metadata")
-
-          # publishing skips existing files, so a published version must match this build
-          try:
-              with urlopen(f"https://pypi.org/pypi/mpremoteboard/{board_version}/json", timeout=30) as response:
-                  published = json.load(response)["urls"]
-          except HTTPError as exc:
-              if exc.code != 404:
-                  raise
-              published = []
-          for file in published:
-              if file["filename"].endswith(".whl"):
-                  with urlopen(file["url"], timeout=30) as response:
-                      published_wheel = BytesIO(response.read())
-                  if contents(published_wheel) != contents(board_wheel):
-                      raise SystemExit(
-                          f"mpremoteboard {board_version} on PyPI differs from this build: "
-                          "bump its version and the pin in mpflash"
-                      )
-          PY
-
-      - name: Upload distribution artefacts
+      - name: Upload distribution artifacts
         uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist/
+          if-no-files-found: error
 
-  publish-mpremoteboard:
+  publish:
     needs: build
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/project/mpremoteboard/
+      url: https://pypi.org/project/${{ needs.build.outputs.package }}/
     permissions:
       id-token: write
     steps:
-      - name: Download distribution artefacts
+      - name: Download distribution artifacts
         uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist/
 
-      - name: Publish mpremoteboard to PyPI
+      - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: dist/mpremoteboard/
-          skip-existing: true
-
-  publish-mpflash:
-    needs: publish-mpremoteboard
-    runs-on: ubuntu-latest
-    environment:
-      name: pypi
-      url: https://pypi.org/project/mpflash/
-    permissions:
-      id-token: write
-    steps:
-      - name: Download distribution artefacts
-        uses: actions/download-artifact@v8
-        with:
-          name: dist
-          path: dist/
-
-      - name: Publish mpflash to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          packages-dir: dist/mpflash/
+          packages-dir: dist/
 
   github-release:
-    needs: publish-mpflash
+    needs: [build, publish]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
         with:
-          # Full history so --generate-notes can resolve the previous tag.
           fetch-depth: 0
 
-      - name: Download distribution artefacts
+      - name: Download distribution artifacts
         uses: actions/download-artifact@v8
         with:
           name: dist
@@ -149,7 +85,10 @@ jobs:
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGE: ${{ needs.build.outputs.package }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/mpflash/* dist/mpremoteboard/* \
-            --generate-notes \
-            --title "${GITHUB_REF_NAME}"
+          args=(--generate-notes --title "$GITHUB_REF_NAME")
+          if [ "$PACKAGE" = mpremoteboard ]; then
+            args+=(--latest=false)
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/* "${args[@]}"

@@ -4,6 +4,11 @@ All notable changes to mpflash are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Publish MPFlash and mpremoteboard independently through package-specific
+  GitHub Actions release tags; local publish recipes no longer upload to PyPI.
+
 ### Fixed
 
 - `list --json` preserves escaped newlines and other metadata characters and no longer

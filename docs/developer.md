@@ -517,60 +517,45 @@ Use the configured tasks for development:
 
 ## Release Process
 
-Releases are automated through GitHub Actions. Pushing a `v*` tag triggers
-[`.github/workflows/release.yml`](../.github/workflows/release.yml), which:
-
-1. Builds both `mpremoteboard` and `mpflash` sdists and wheels with separate
-   `uv build --package ... --no-sources` commands
-2. Verifies package names, the exact `mpremoteboard` pin, and that an already
-   published `mpremoteboard` version matches the built wheel
-3. Publishes `mpremoteboard` first, then `mpflash`, using **trusted publishing**
-   (OIDC, no token required)
-4. Creates one GitHub release containing both packages with auto-generated notes
+Releases are automated through GitHub Actions. Pushing a `vX.Y.Z` tag releases
+MPFlash; pushing `mpremoteboard-vX.Y.Z` releases the standalone package.
+[`.github/workflows/release.yml`](../.github/workflows/release.yml) builds only
+the selected package, verifies its metadata and tag, publishes it using **trusted
+publishing** (OIDC, no token required), and creates a GitHub release. An MPFlash
+release also verifies that a non-yanked PyPI `mpremoteboard` version satisfies
+its declared dependency.
 
 Configure a PyPI trusted publisher for each project, using this repository, the
-`release.yml` workflow, and the `pypi` environment. The publication jobs are
-intentionally sequential: if the second job fails, rerun it after resolving the
-problem rather than republishing the already uploaded `mpremoteboard` files.
-The workflow does not publish anything for local builds or pull requests.
-
-`just release` only bumps `mpflash`. When `mpremoteboard` changes, also bump the
-version in `packages/mpremoteboard/pyproject.toml` and the `mpremoteboard==` pin in
-`pyproject.toml`, then run `uv lock`; otherwise the release fails verification.
+`release.yml` workflow, and the `pypi` environment. Local builds and pull
+requests do not publish. If releasing both packages, publish `mpremoteboard`
+first and wait for its workflow to succeed before releasing MPFlash.
 
 ### Cutting a release
 
-The `just release` recipe drives the whole local flow in the safe order - it runs
-the tests first, and only then bumps the version and pushes the tag:
+Run tests, bump the selected version, and commit all release changes:
 
 ```bash
 # 1. (optional) refresh the bundled boards & descriptions before releasing
 uv run mpflash/db/gather_boards.py --mpy-path ../micropython
 
-# 2. run tests, bump the version, commit, tag and push (triggers the PyPI release)
-just release           # next patch version (default)
-just release dev       # next dev prerelease
-just release minor     # next minor version
+just test
+just check-packages
+uv version --package mpflash --bump patch
+# Or: uv version --package mpremoteboard --bump patch
+# Commit the selected version changes and uv.lock.
+
+# Push the selected tag and trigger its GitHub Actions release:
+just publish-mpflash
+# Or: just publish-mpremoteboard
 ```
 
-`just release` performs, in order:
-
-1. `uv run pytest` - abort the release if any test fails
-2. `uv version --bump <bump>` - update `pyproject.toml` and re-lock
-3. `git commit` the version change
-4. `git tag -a vX.Y.Z` and `git push --follow-tags`
-
-The accepted bump values are `major`, `minor`, `patch` (default), `stable`,
-`alpha`, `beta`, `rc`, `post` and `dev`.
-
-### Manual fallback
-
-Only if the GitHub Actions publish is unavailable:
-
-```bash
-just build     # or: uv build
-just publish   # or: uv publish   (requires PyPI credentials)
-```
+The publish recipes require a clean working tree and push only the selected tag
+to `origin`; they do not bump versions, commit, run tests, or publish locally.
+`just publish` is an alias for `just publish-mpflash`.
+If a tag push fails, the local tag remains and can be pushed after resolving the
+error. If a workflow fails, fix the problem and rerun it in GitHub Actions.
+PyPI does not allow overwriting already uploaded files, so investigate any
+partial upload before retrying.
 
 ### Documentation Updates
 - Update README.md with new features
