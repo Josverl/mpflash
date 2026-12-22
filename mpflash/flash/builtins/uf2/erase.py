@@ -59,7 +59,7 @@ def erase_filesystem(mcu: MPFRemoteBoard, *, timeout: int | None = None) -> bool
         mcu.run_command(
             ["run", str(ERASE_SCRIPT)],
             timeout=timeout,
-            resume=False,
+            soft_reset=True,
             log_errors=False,
         )
     except Exception as error:

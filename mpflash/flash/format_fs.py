@@ -41,7 +41,7 @@ def format_filesystem(mcu: MPFRemoteBoard, *, timeout: int = 60) -> bool:
         rc, output = mcu.run_command(
             ["run", str(FORMAT_SCRIPT)],
             timeout=timeout,
-            resume=False,
+            soft_reset=True,
             log_errors=True,
         )
     except Exception as e:

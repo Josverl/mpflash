@@ -21,7 +21,7 @@ def enter_bootloader_mpy(mcu: MPFRemoteBoard, timeout: int = 10):
             "u=machine.USBDevice(); u.builtin_driver=u.BUILTIN_DEFAULT; "
             "u.active(True); u.active(False); time.sleep_ms(200); machine.bootloader()"
         )
-        rc, _ = mcu.run_command(["exec", "--no-follow", script], timeout=timeout, resume=False)
+        rc, _ = mcu.run_command(["exec", "--no-follow", script], timeout=timeout, soft_reset=True)
         if rc != 0:
             log.error(f"ESP32-S3 USB detach/bootloader command failed on {mcu.serialport}")
         return rc == 0

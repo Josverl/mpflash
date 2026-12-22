@@ -17,6 +17,13 @@ All notable changes to mpflash are documented in this file.
   metadata, and reports database errors as `MPFlashError` rather than an uncaught
   Peewee traceback (#128).
 
+### Changed
+
+- Require the mpremote v1.30 preview and use its state-preserving default.
+  `MPRemoteBoard.run_command` now accepts `soft_reset=True` when a clean
+  interpreter is required. The old `resume=` keyword remains temporarily
+  supported with a `DeprecationWarning`.
+
 ### Added
 
 - **PSOC Edge (`psoc-edge`) flashing** via the new `openocd` flash backend (`--method openocd`,
@@ -211,4 +218,3 @@ breaking changes. Legacy worklist functions were **removed**.
 
 - Restructured `mpboard_id` to use a SQLite database to identify more boards and variants.
 - Vendored and adapted `board_database.py` from mpflash — kudos @mattytrentini.
-

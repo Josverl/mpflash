@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import inspect
 import logging
+import warnings
+from functools import partial
 from typing import ClassVar
 
 import mpremoteboard as _core
@@ -32,6 +35,37 @@ _mpremoteboard_stdlib = logging.getLogger("mpremoteboard")
 if not any(isinstance(handler, _MPFlashLogHandler) for handler in _mpremoteboard_stdlib.handlers):
     _mpremoteboard_stdlib.addHandler(_MPFlashLogHandler())
 _mpremoteboard_stdlib.setLevel(logging.DEBUG)
+
+
+class _UnsetType:
+    pass
+
+
+_UNSET = _UnsetType()
+
+
+def _resolve_soft_reset(
+    *,
+    soft_reset: bool | _UnsetType,
+    resume: bool | None | _UnsetType,
+    default: bool,
+) -> bool:
+    if not isinstance(resume, _UnsetType):
+        if not isinstance(soft_reset, _UnsetType):
+            raise TypeError("soft_reset and deprecated resume cannot be used together")
+        frame = inspect.currentframe()
+        stacklevel = 1
+        while frame is not None:
+            frame = frame.f_back
+            stacklevel += 1
+            if frame is None:
+                break
+            module_name = frame.f_globals.get("__name__", "")
+            if module_name != __name__ and not module_name.startswith("tenacity"):
+                break
+        warnings.warn("resume is deprecated; use soft_reset instead", DeprecationWarning, stacklevel=stacklevel)
+        return False if resume is None else not resume
+    return default if isinstance(soft_reset, _UnsetType) else soft_reset
 
 
 class MPFRemoteBoard(_MPRemoteBoard):
@@ -76,14 +110,54 @@ class MPFRemoteBoard(_MPRemoteBoard):
         timeout: int = DEFAULT_TIMEOUT,
         *,
         log_errors: bool = True,
-        resume: bool | None = False,
+        soft_reset: bool | _UnsetType = _UNSET,
+        resume: bool | None | _UnsetType = _UNSET,
     ) -> None:
         """Read board metadata with MPFlash's historical reset default."""
-        super().get_mcu_info(timeout, log_errors=log_errors, resume=resume)
+        resolved = _resolve_soft_reset(soft_reset=soft_reset, resume=resume, default=True)
+        self._with_retries(
+            "get_mcu_info",
+            lambda: self._probe_mcu_info(
+                timeout,
+                log_errors=log_errors,
+                soft_reset=resolved,
+                read_toml=partial(self.get_board_info_toml, soft_reset=resolved),
+                run_command=self.run_command,
+            ),
+        )
 
-    def get_board_info_toml(self, timeout: int = DEFAULT_TIMEOUT, *, resume: bool | None = False) -> None:
+    def get_board_info_toml(
+        self,
+        timeout: int = DEFAULT_TIMEOUT,
+        *,
+        soft_reset: bool | _UnsetType = _UNSET,
+        resume: bool | None | _UnsetType = _UNSET,
+    ) -> None:
         """Read optional board metadata with MPFlash's historical reset default."""
-        super().get_board_info_toml(timeout, resume=resume)
+        resolved = _resolve_soft_reset(soft_reset=soft_reset, resume=resume, default=True)
+        super().get_board_info_toml(timeout, soft_reset=resolved)
+
+    def run_command(
+        self,
+        cmd: str | list[str],
+        *,
+        log_errors: bool = True,
+        no_info: bool = False,
+        timeout: int = 60,
+        soft_reset: bool | _UnsetType = _UNSET,
+        resume: bool | None | _UnsetType = _UNSET,
+        **kwargs,
+    ) -> tuple[int, list[str]]:
+        """Run an mpremote command with MPFlash's reset compatibility."""
+        resolved = _resolve_soft_reset(soft_reset=soft_reset, resume=resume, default=False)
+        return super().run_command(
+            cmd,
+            log_errors=log_errors,
+            no_info=no_info,
+            timeout=timeout,
+            soft_reset=resolved,
+            **kwargs,
+        )
 
     def mip_install(self, name: str) -> bool:
         """Install a package with retries on exceptions."""

@@ -252,7 +252,7 @@ class MPRemoteBoard:
         timeout: int = DEFAULT_TIMEOUT,
         *,
         log_errors: bool = True,
-        resume: bool | None = True,
+        soft_reset: bool = False,
     ) -> None:
         """
         Get MCU information from the connected board.
@@ -260,7 +260,7 @@ class MPRemoteBoard:
         Parameters:
         - timeout (int): The timeout value in seconds. Default is 2.
         - log_errors (bool): Whether to log command stderr/error output.
-        - resume (Optional[bool]): Preserve interpreter state. Default True.
+        - soft_reset (bool): Reset the interpreter before probing. Default False.
 
         Raises:
         - ConnectionError: If failed to get mcu_info for the serial port.
@@ -270,7 +270,7 @@ class MPRemoteBoard:
             lambda: self._probe_mcu_info(
                 timeout,
                 log_errors=log_errors,
-                resume=resume,
+                soft_reset=soft_reset,
                 read_toml=self.get_board_info_toml,
                 run_command=self.run_command,
             ),
@@ -281,13 +281,13 @@ class MPRemoteBoard:
         timeout: int = DEFAULT_TIMEOUT,
         *,
         log_errors: bool = True,
-        resume: bool | None = True,
+        soft_reset: bool = False,
     ) -> None:
         """Probe firmware metadata once without retrying commands or the probe."""
         self._probe_mcu_info(
             timeout,
             log_errors=log_errors,
-            resume=resume,
+            soft_reset=soft_reset,
             read_toml=self.get_board_info_toml_once,
             run_command=self.run_command_once,
         )
@@ -297,7 +297,7 @@ class MPRemoteBoard:
         timeout: int,
         *,
         log_errors: bool,
-        resume: bool | None,
+        soft_reset: bool,
         read_toml: Callable[[], None],
         run_command: Callable[..., tuple[int, list[str]]],
     ) -> None:
@@ -312,7 +312,7 @@ class MPRemoteBoard:
                 ["run", str(probe_path)],
                 no_info=True,
                 timeout=timeout,
-                resume=resume,
+                soft_reset=soft_reset,
                 log_errors=log_errors,
             )
         except (TimeoutError, UnicodeDecodeError) as exc:
@@ -376,18 +376,18 @@ class MPRemoteBoard:
     def _apply_board_info_toml(self) -> None:
         """Hook for applications to apply package-specific TOML metadata."""
 
-    def get_board_info_toml(self, timeout: int = DEFAULT_TIMEOUT, *, resume: bool | None = True) -> None:
+    def get_board_info_toml(self, timeout: int = DEFAULT_TIMEOUT, *, soft_reset: bool = False) -> None:
         """Read optional board metadata under the configured retry policy."""
         self._with_retries(
             "get_board_info_toml",
-            lambda: self._read_board_info_toml(timeout, resume=resume, run_command=self.run_command),
+            lambda: self._read_board_info_toml(timeout, soft_reset=soft_reset, run_command=self.run_command),
         )
 
-    def get_board_info_toml_once(self, timeout: int = DEFAULT_TIMEOUT, *, resume: bool | None = True) -> None:
+    def get_board_info_toml_once(self, timeout: int = DEFAULT_TIMEOUT, *, soft_reset: bool = False) -> None:
         """Read optional board metadata without retrying commands."""
-        self._read_board_info_toml(timeout, resume=resume, run_command=self.run_command_once)
+        self._read_board_info_toml(timeout, soft_reset=soft_reset, run_command=self.run_command_once)
 
-    def _read_board_info_toml(self, timeout: int, *, resume: bool | None, run_command: Callable[..., tuple[int, list[str]]]) -> None:
+    def _read_board_info_toml(self, timeout: int, *, soft_reset: bool, run_command: Callable[..., tuple[int, list[str]]]) -> None:
         """
         Reads the content of the board_info.toml file from the connected board,
         and adds that to the board object.
@@ -405,7 +405,7 @@ class MPRemoteBoard:
                 no_info=True,
                 timeout=timeout,
                 log_errors=False,
-                resume=resume,
+                soft_reset=soft_reset,
             )
         except Exception as e:
             raise ConnectionError(f"Failed to get board_info.toml for {self.serialport}:") from e
@@ -483,7 +483,7 @@ class MPRemoteBoard:
         log_errors: bool = True,
         no_info: bool = False,
         timeout: int = 60,
-        resume: bool | None = None,
+        soft_reset: bool = False,
         **kwargs,
     ) -> tuple[int, list[str]]:
         """
@@ -494,7 +494,7 @@ class MPRemoteBoard:
         - log_errors (bool): Whether to log errors. Default is True.
         - no_info (bool): Whether to skip printing info. Default is False.
         - timeout (int): The timeout value in seconds. Default is 60.
-        - resume (Optional[bool]): Preserve interpreter state unless explicitly False.
+        - soft_reset (bool): Reset the interpreter before running the command. Default False.
         Returns:
         - bool: True if the command succeeded, False otherwise.
         """
@@ -505,7 +505,7 @@ class MPRemoteBoard:
                 log_errors=log_errors,
                 no_info=no_info,
                 timeout=timeout,
-                resume=resume,
+                soft_reset=soft_reset,
                 **kwargs,
             ),
         )
@@ -517,7 +517,7 @@ class MPRemoteBoard:
         log_errors: bool = True,
         no_info: bool = False,
         timeout: int = 60,
-        resume: bool | None = None,
+        soft_reset: bool = False,
         **kwargs,
     ) -> tuple[int, list[str]]:
         """Run one mpremote command attempt without retrying."""
@@ -526,8 +526,8 @@ class MPRemoteBoard:
         prefix = [sys.executable, "-m", "mpremote"]
         if self.serialport:
             prefix += ["connect", self.serialport]
-        if resume is not False:
-            prefix += ["resume"]
+        if soft_reset:
+            prefix += ["soft-reset"]
         cmd = prefix + cmd
         self._log.debug(" ".join(cmd))
         result = self._run(cmd, timeout, log_errors, no_info, **kwargs)
@@ -570,7 +570,7 @@ class MPRemoteBoard:
             port_available = self._refresh_serialport()
             self._on_restart_port_status(port_available)
             try:
-                self.get_mcu_info_once(log_errors=False, resume=True)
+                self.get_mcu_info_once(log_errors=False, soft_reset=False)
                 return True
             except self._restart_probe_exceptions:
                 continue
