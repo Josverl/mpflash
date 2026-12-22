@@ -45,11 +45,12 @@ DEFAULT_IGNORE_TAGS = ['  File "<stdin>",', "mpremote: rm -r: cannot remove :/ O
 
 def _read_stream(stream_name: str, stream, events: Queue[tuple[str, bytes | None, BaseException | None]]) -> None:
     try:
-        while True:
-            chunk = stream.readline()
-            if not chunk:
-                break
-            events.put((stream_name, chunk, None))
+        with stream:
+            while True:
+                chunk = stream.readline()
+                if not chunk:
+                    break
+                events.put((stream_name, chunk, None))
     except BaseException as exc:
         events.put((stream_name, None, exc))
     finally:
@@ -128,9 +129,9 @@ def run(
 
     def terminate() -> None:
         nonlocal cleanup_deadline
-        _terminate_process_tree(proc)
         if cleanup_deadline is None:
             cleanup_deadline = time.monotonic() + 1
+            _terminate_process_tree(proc)
 
     def handle_event(stream_name: str, payload: bytes | None, stream_error: BaseException | None) -> None:
         nonlocal failure
@@ -171,13 +172,14 @@ def run(
 
     try:
         while len(finished_streams) < 2 or proc.poll() is None:
-            if failure is not None:
-                terminate()
-            elif deadline is not None and time.monotonic() >= deadline:
-                timed_out = True
-                if log_warnings:
-                    log.warning(f"Command {cmd} timed out after {timeout} seconds")
-                terminate()
+            if cleanup_deadline is None:
+                if failure is not None:
+                    terminate()
+                elif deadline is not None and time.monotonic() >= deadline:
+                    timed_out = True
+                    if log_warnings:
+                        log.warning(f"Command {cmd} timed out after {timeout} seconds")
+                    terminate()
             if cleanup_deadline is not None and time.monotonic() >= cleanup_deadline:
                 break
             try:
@@ -195,10 +197,8 @@ def run(
         except subprocess.TimeoutExpired:
             _terminate_process_tree(proc)
             proc.wait(timeout=1)
-        for thread, pipe in zip(threads, (proc.stdout, proc.stderr)):
-            thread.join(timeout=1)
-            if not thread.is_alive() and pipe is not None and not pipe.closed:
-                pipe.close()
+        # A descendant can still hold a pipe open. The readers close their
+        # own pipes at EOF; waiting for them here would exceed the deadline.
 
     if timed_out:
         raise TimeoutError(f"Command {cmd} timed out after {timeout} seconds")

@@ -75,7 +75,8 @@ board matching and its historical behavior.
 - Runs an external command (commonly `mpremote`) and drains stdout/stderr
   concurrently, avoiding deadlocks when either stream is busy.
 - `timeout=0` means no deadline; fractional timeouts are supported. A timeout
-  raises `TimeoutError` after terminating and reaping the child process.
+  raises `TimeoutError` after terminating and reaping the child process,
+  without waiting indefinitely for descendants that keep its pipes open.
 - `output_callback`, `stdout_callback`, and `stderr_callback` receive
   `(stream, line)` tuples before logging. Lines retain their original newline,
   including blank lines. The returned list remains stdout-only for compatibility.
