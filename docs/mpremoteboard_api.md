@@ -235,6 +235,10 @@ configuration. Import the published board API from `mpremoteboard`;
 - Both APIs require mpremote 1.30 and use `soft_reset` to request an explicit
 	reset. The MPFlash adapter probes with `soft_reset=True` by default; the
 	standalone API uses `soft_reset=False`.
+- On the MPFlash adapter, `get_mcu_info(soft_reset=False)` skips the reset
+	for both the firmware probe and the optional `board_info.toml` read.
+	Direct calls to `get_board_info_toml()` still reset by default; pass
+	`soft_reset=False` to skip it.
 - The adapter accepts deprecated `resume`: `False` requests a reset, while
 	`True` or `None` preserves interpreter state. It cannot be combined with
 	`soft_reset`.

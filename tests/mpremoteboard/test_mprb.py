@@ -413,13 +413,15 @@ def test_get_mcu_info_explicit_soft_reset(soft_reset: bool, mocker: MockerFixtur
         "'board': 'RPI_PICO', 'board_id': 'RPI_PICO', 'cpu': 'RP2040', "
         "'version': '1.30.0-preview', 'mpy': 'v6.3', 'description': 'Raspberry Pi Pico'}"
     ]
-    run = mocker.patch("mpremoteboard.run", return_value=(OK, output))
-    mocker.patch.object(MPFRemoteBoard, "get_board_info_toml")
+    run = mocker.patch("mpremoteboard.run", side_effect=[(OK, output), (1, [])])
 
     MPFRemoteBoard("COM42").get_mcu_info(soft_reset=soft_reset)
 
-    assert ("soft-reset" in run.call_args.args[0]) is soft_reset
-    assert "resume" not in run.call_args.args[0]
+    probe, read_toml = [call.args[0] for call in run.call_args_list]
+    assert probe[-2] == "run"
+    assert read_toml[-2:] == ["cat", ":board_info.toml"]
+    assert all(("soft-reset" in command) is soft_reset for command in (probe, read_toml))
+    assert all("resume" not in command for command in (probe, read_toml))
 
 
 @pytest.mark.parametrize(
