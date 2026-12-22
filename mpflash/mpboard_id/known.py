@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import List, Optional, Tuple, cast
 
-from peewee import ModelSelect
+from peewee import ModelSelect, fn
 
 from mpflash.errors import MPFlashError
 from mpflash.logger import log
@@ -127,6 +127,13 @@ def known_board_variants_dict(port: str, versions: List[str] = []) -> dict[str, 
         if board_id not in seen:
             seen[board_id] = variant or ""
     return seen
+
+
+def board_id_ports(board_id: str) -> set[tuple[str, str]]:
+    """Return distinct catalog board IDs and ports matching an exact ID."""
+    _ensure_database()
+    qry = Board.select(Board.board_id, Board.port).where(fn.UPPER(Board.board_id) == board_id.upper()).distinct()
+    return set(cast(Iterable[tuple[str, str]], qry.tuples()))
 
 
 def find_known_board(board_id: str, version="", port="") -> Board:

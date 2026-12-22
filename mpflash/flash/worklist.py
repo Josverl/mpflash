@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+
 """Worklist for updating boards.
 
 This module provides functionality for creating worklists - collections of board-firmware
@@ -77,6 +79,7 @@ class WorklistConfig:
     board_id: Optional[str] = None
     custom_firmware: bool = False
     port: Optional[str] = None  # user-specified port override
+    cpu: str | None = None
 
     def __post_init__(self):
         if self.include_ports is None:
@@ -90,9 +93,11 @@ class WorklistConfig:
         return cls(version=version)
 
     @classmethod
-    def for_manual_boards(cls, version: str, board_id: str, custom_firmware: bool = False, port: Optional[str] = None) -> "WorklistConfig":
+    def for_manual_boards(
+        cls, version: str, board_id: str, custom_firmware: bool = False, port: str | None = None, cpu: str | None = None
+    ) -> "WorklistConfig":
         """Create config for manually specified boards."""
-        return cls(version=version, board_id=board_id, custom_firmware=custom_firmware, port=port)
+        return cls(version=version, board_id=board_id, custom_firmware=custom_firmware, port=port, cpu=cpu)
 
     @classmethod
     def for_filtered_boards(
@@ -180,26 +185,30 @@ def _find_firmware_for_board(board: MPRemoteBoard, version: str, custom: bool = 
     return firmware
 
 
-def _create_manual_board(serial_port: str, board_id: str, version: str, custom: bool = False, port: str = "") -> FlashTask:
+def _create_manual_board(serial_port: str, board_id: str, version: str, custom: bool = False, port: str = "", cpu: str = "") -> FlashTask:
     """Create a FlashTask for manually specified board parameters."""
     log.debug(f"Creating manual board task: {serial_port} {board_id} {version}")
 
     board = MPRemoteBoard(serial_port)
+    board.board = board_id
 
     # Look up board information, preferring the user-specified port
     try:
         info = find_known_board(board_id, port=port)
         board.port = info.port
-        board.cpu = info.mcu  # Need CPU type for esptool
+        board.cpu = cpu or info.mcu
         # Description carries the specific chip name (e.g. "PYBv1.1 with STM32F405RG"),
         # which pyOCD target detection uses to pick the right CMSIS target.
         board.description = info.description or board.description
     except (LookupError, MPFlashError) as e:
-        log.error(f"Board {board_id} not found in board database")
-        log.exception(e)
-        return _create_flash_task(board, None)
+        if not (custom and port and cpu):
+            log.error(f"Board {board_id} not found in board database; external boards require --custom, --port and --cpu")
+            log.exception(e)
+            return _create_flash_task(board, None)
+        log.info(f"Using explicit port {port} and CPU {cpu} for external board {board_id}")
+        board.port = port
+        board.cpu = cpu
 
-    board.board = board_id
     firmware = _find_firmware_for_board(board, version, custom)
     return _create_flash_task(board, firmware)
 
@@ -242,6 +251,7 @@ def create_worklist(
     ignore_ports: Optional[List[str]] = None,
     custom_firmware: bool = False,
     port: Optional[str] = None,
+    cpu: str | None = None,
 ) -> FlashTaskList:
     """High-level function to create a worklist based on different scenarios.
 
@@ -257,6 +267,7 @@ def create_worklist(
         ignore_ports: Port patterns to ignore (for filtered mode)
         custom_firmware: Whether to use custom firmware
         port: User-specified port type override (e.g. 'esp32', 'esp8266')
+        cpu: User-specified CPU override, required with port for external custom boards
 
     Returns:
         List of FlashTask objects
@@ -276,7 +287,7 @@ def create_worklist(
     """
     # Manual mode: specific serial ports with board_id
     if serial_ports and board_id:
-        config = WorklistConfig.for_manual_boards(version, board_id, custom_firmware, port=port)
+        config = WorklistConfig.for_manual_boards(version, board_id, custom_firmware, port=port, cpu=cpu)
         return create_manual_worklist(serial_ports, config)
 
     # Auto mode with filtering
@@ -353,7 +364,9 @@ def create_manual_worklist(
     tasks: FlashTaskList = []
     for port in serial_ports:
         log.trace(f"Manual updating {port} to {config.board_id} {config.version}")
-        task = _create_manual_board(port, config.board_id, config.version, config.custom_firmware, port=config.port or "")
+        task = _create_manual_board(
+            port, config.board_id, config.version, config.custom_firmware, port=config.port or "", cpu=config.cpu or ""
+        )
         tasks.append(task)
 
     return tasks

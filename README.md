@@ -71,6 +71,12 @@ Common options are:
  - `--board` to specify which firmware to flash to a single board
  - `--variant` to specify a specific variant of the board
 
+Use `mpflash flash --file /path/to/firmware.bin` to flash a local file.
+MPFlash infers the board from a MicroPython build directory or a matching
+catalog board ID in the filename, and prompts when it cannot identify one.
+Specify `--board` to override the inferred board. For known boards, the catalog
+provides the port and CPU unless explicitly overridden with `--port` or `--cpu`.
+
 **Downloading firmware:**
 `mpflash download` will download the latest stable firmware for all connected boards, or a specific board if specified. It will download the firmware from the official MicroPython website and save it in your `Downloads/firmware` directory.  
 When a board is specified for which multiple variants are available, all variants will be downloaded.
@@ -99,6 +105,22 @@ mpflash --dir "/path/to/custom/firmware" flash --board ESP32_GENERIC --serial CO
 ```
 
 The `--dir` option takes precedence over the `MPFLASH_FIRMWARE` environment variable.
+
+### Imported firmware for external boards
+
+A board absent from the bundled catalog can use already-imported custom
+firmware when its board ID, port, CPU, version, and serial target are explicit:
+
+```bash
+mpflash --dir "/path/to/custom/firmware" --no-interactive flash \
+  --custom --board M5STACK_PAPERCOLOR --port esp32 --cpu esp32s3 \
+  --version 1.30.0-preview --serial /dev/ttyACM0 --method esptool
+```
+
+The board keeps its external ID; no generic-board substitution is needed.
+The firmware must already be imported for that ID and version. Unknown boards
+without `--custom`, `--port`, or `--cpu` are rejected rather than guessing flash
+parameters. This does not bypass the board's normal bootloader-entry requirements.
 
 ## Selecting or ignoring specific serial ports
 

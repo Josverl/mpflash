@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from mpflash.common import BootloaderMethod, FlashMethod
+from mpflash.common import UF2_PORTS, BootloaderMethod, FlashMethod
 from mpflash.config import config
 from mpflash.downloaded import find_downloaded_firmware
 from mpflash.errors import MPFlashError
@@ -22,7 +22,6 @@ from .context import FlashContext, FlashResult, Platform
 from .registry import get_backend, get_backends, select_backend
 from .services import default_services
 from .worklist import FlashTaskList
-
 
 # Map between the user-facing ``--method`` enum and the backend ``name``.
 _METHOD_NAME_MAP = {
@@ -268,6 +267,12 @@ def flash_mcu(
     """
     requested = _resolve_backend_name(method)
     target_override = kwargs.get("target_override")
+
+    if fw_file.suffix.lower() == ".uf2" and not mcu.port:
+        raise MPFlashError(
+            "Cannot determine a UF2-capable port for this device. "
+            f"Use '--port <port>' (for example {', '.join(sorted(UF2_PORTS))}) or specify '--board'."
+        )
 
     # When the user explicitly provides a pyOCD target override, skip
     # capability probing that depends on MCU metadata-derived target matching.

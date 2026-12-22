@@ -1,17 +1,37 @@
+# SPDX-License-Identifier: MIT
+
+import re
+from dataclasses import dataclass
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import List
+from urllib.parse import unquote, urlparse
 
 import rich_click as click
 from loguru import logger as log
 
 from mpflash.cli_group import cli
-from mpflash.common import BootloaderMethod, FlashMethod, FlashParams, UF2_PORTS, filtered_comports
+from mpflash.common import UF2_PORTS, BootloaderMethod, FlashMethod, FlashParams, filtered_comports
 from mpflash.errors import MPFlashError
 from mpflash.versions import clean_version
 
 # #########################################################################################################
 # CLI
 # #########################################################################################################
+
+
+@dataclass
+class DirectFirmwareInfo:
+    firmware_path: Path | None
+    source_hint: str
+    inferred_port: str
+    inferred_board: str
+    inferred_variant: str
+    cleanup_path: Path | None = None
+
+
+DOWNLOAD_CHUNK_SIZE = 64 * 1024
+DOWNLOAD_TIMEOUT = (10, 120)
 
 
 @cli.command(
@@ -150,12 +170,31 @@ from mpflash.versions import clean_version
     metavar="PYOCD_TARGET",
 )
 @click.option(
-    "--force",
+    "--file",
     "-f",
+    "firmware_file",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    default=None,
+    show_default=False,
+    help="Flash directly from a local firmware file; infer the board from its filename or build path when possible.",
+    metavar="FIRMWARE_FILE",
+)
+@click.option(
+    "--url",
+    "-u",
+    "firmware_url",
+    default="",
+    show_default=False,
+    help="Flash directly from a firmware URL.",
+    metavar="URL",
+)
+@click.option(
+    "--force",
+    "-F",
     default=False,
     is_flag=True,
     show_default=True,
-    help="""Force download of firmware even if it already exists.""",
+    help="""Force download of firmware even if it already exists (no short flag; -f is used by --file).""",
 )
 @click.option(
     "--build",
@@ -223,9 +262,10 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
     import mpflash.mpboard_id as mpboard_id
     from mpflash.ask_input import ask_missing_params
     from mpflash.connected import connected_ports_boards_variants
-    from mpflash.list import show_mcus
+    from mpflash.db.models import Board
     from mpflash.flash import flash_tasks
-    from mpflash.flash.worklist import FlashTaskList, create_worklist
+    from mpflash.flash.worklist import FlashTask, FlashTaskList, create_worklist
+    from mpflash.list import show_mcus
     from mpflash.mpremoteboard import MPRemoteBoard
 
     def _create_worklist_or_fail(*create_args, **create_kwargs) -> FlashTaskList:
@@ -238,6 +278,176 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
                 f"{exc}. "
                 "Try specifying both --board and --serial, or use '--serial *' to auto-detect ports."
             ) from None
+
+    def _split_board_variant(board_id: str, port: str = "") -> tuple[str, str]:
+        """Split ESP32 board IDs into their base board and variant."""
+        if port != "esp32" or "-" not in board_id:
+            return board_id, ""
+        board, variant = board_id.split("-", 1)
+        return board, variant
+
+    def _infer_port_board_variant(source_hint: str, selected_ports: list[str], infer_board: bool) -> tuple[str, str, str]:
+        """Infer port, board, and variant from a firmware path or URL."""
+        from mpflash.custom.naming import port_and_boardid_from_path
+        from mpflash.mpboard_id.known import board_id_ports
+
+        parsed = urlparse(source_hint)
+        path = unquote(parsed.path) if parsed.scheme in {"http", "https"} else source_hint
+        normalized = path.replace("\\", "/")
+
+        build_match = re.search(r"/ports/([^/]+)/build-([^/]+)/", normalized, re.IGNORECASE)
+        if build_match:
+            port = build_match.group(1).lower()
+            board, variant = _split_board_variant(build_match.group(2), port=port)
+            return port, board, variant
+
+        firmware_path = Path(normalized)
+        detected_port, _ = port_and_boardid_from_path(firmware_path)
+        if not infer_board:
+            return detected_port or "", "", ""
+        stem = re.sub(r"-(?:\d{8}(?:-|$)|v\d+\.\d+).*", "", firmware_path.stem, flags=re.IGNORECASE)
+        matches = board_id_ports(stem)
+        if selected_ports:
+            matches = {(board_id, port) for board_id, port in matches if port in selected_ports}
+        if len(matches) == 1:
+            board_id, port = matches.pop()
+            board, variant = _split_board_variant(board_id, port=port)
+            return port, board, variant
+        return detected_port or "", "", ""
+
+    def _download_firmware_url(url: str) -> Path:
+        """Download a URL to a temporary firmware file."""
+        import requests
+
+        suffix = Path(unquote(urlparse(url).path)).suffix or ".bin"
+        temp_path: Path | None = None
+        try:
+            with NamedTemporaryFile(prefix="mpflash-fw-", suffix=suffix, delete=False) as temp_file:
+                temp_path = Path(temp_file.name)
+                response = requests.get(url, stream=True, timeout=DOWNLOAD_TIMEOUT)
+                response.raise_for_status()
+                for chunk in response.iter_content(chunk_size=DOWNLOAD_CHUNK_SIZE):
+                    if chunk:
+                        temp_file.write(chunk)
+            return temp_path
+        except Exception as exc:
+            if temp_path and temp_path.exists():
+                temp_path.unlink(missing_ok=True)
+            if isinstance(exc, requests.RequestException):
+                raise click.UsageError(f"Failed to download firmware from URL: {exc}") from None
+            raise
+
+    def _prepare_direct_firmware(path: Path | None, url: str, selected_ports: list[str], infer_board: bool) -> DirectFirmwareInfo | None:
+        """Validate a direct firmware source and infer its board metadata."""
+        if not path and not url:
+            return None
+        if path and url:
+            raise click.UsageError("Use either --file or --url, not both.")
+        if path:
+            firmware_path = path.expanduser().resolve()
+            if not firmware_path.is_file():
+                raise click.UsageError(f"Firmware file not found: {firmware_path}")
+            source_hint = path.expanduser().absolute().as_posix()
+            inferred_port, inferred_board, inferred_variant = _infer_port_board_variant(source_hint, selected_ports, infer_board)
+            return DirectFirmwareInfo(firmware_path, source_hint, inferred_port, inferred_board, inferred_variant)
+
+        if urlparse(url).scheme not in {"http", "https"}:
+            raise click.UsageError("Invalid --url. Only http:// or https:// URLs are supported.")
+        inferred_port, inferred_board, inferred_variant = _infer_port_board_variant(url, selected_ports, infer_board)
+        return DirectFirmwareInfo(None, url, inferred_port, inferred_board, inferred_variant)
+
+    def _attach_direct_firmware(
+        tasks: FlashTaskList,
+        firmware_path: Path,
+        source: str,
+        version: str,
+        *,
+        fallback_port: str = "",
+        fallback_board: str = "",
+        fallback_cpu: str = "",
+    ) -> None:
+        """Attach a direct firmware file to each flash task."""
+        from mpflash.db.models import Firmware
+
+        for task in tasks:
+            if fallback_port and not task.board.port:
+                task.board.port = fallback_port
+            if fallback_board and not task.board.board_id:
+                task.board.board_id = fallback_board
+            if fallback_cpu and not task.board.cpu:
+                task.board.cpu = fallback_cpu
+
+            board_id = task.board.board_id or task.board.board or fallback_board or firmware_path.stem
+            task.firmware = Firmware(
+                board_id=board_id,
+                version=version,
+                port=task.board.port or fallback_port,
+                firmware_file=firmware_path.as_posix(),
+                source=source,
+            )
+
+    def _create_direct_firmware_tasks(params: FlashParams, detected_boards: list[MPRemoteBoard]) -> FlashTaskList:
+        """Create tasks for direct firmware without requiring a board database entry."""
+        from fnmatch import fnmatch
+
+        comports = filtered_comports(
+            ignore=params.ignore,
+            include=params.serial,
+            bluetooth=params.bluetooth,
+        )
+        comports = [
+            serial
+            for serial in comports
+            if any(fnmatch(serial, pattern) for pattern in (params.serial or ["*"]))
+            and not any(fnmatch(serial, pattern) for pattern in params.ignore)
+        ]
+        if not comports:
+            serial_filter = ", ".join(params.serial)
+            raise click.UsageError(f"No serial ports matched: {serial_filter}. Check the port name, or use '--serial *' to auto-detect.")
+
+        by_serial = {board.serialport: board for board in detected_boards}
+        tasks: FlashTaskList = []
+
+        for serial in comports:
+            board = by_serial.get(serial) or MPRemoteBoard(serial)
+            if params.ports and not board.port:
+                board.port = params.ports[0]
+            if params.boards and params.boards[0] != "?" and not board.board_id:
+                board.board_id = f"{params.boards[0]}-{params.variant}" if params.variant else params.boards[0]
+            tasks.append(FlashTask(board=board, firmware=None))
+        return tasks
+
+    def _direct_board_metadata(params: FlashParams) -> Board | None:
+        if not params.boards or params.boards[0] in {"?", "*"}:
+            return None
+        board_id = params.boards[0]
+        if params.variant and params.variant not in {"?", "-"}:
+            board_id = f"{board_id}-{params.variant}"
+        try:
+            info = mpboard_id.find_known_board(board_id, port=params.ports[0] if params.ports else "")
+        except MPFlashError:
+            log.debug(f"No catalog metadata for direct firmware board {board_id}")
+            return None
+        if params.ports and info.port not in params.ports:
+            return None
+        return info
+
+    def _apply_direct_board_metadata(tasks: FlashTaskList, params: FlashParams, info: Board | None) -> None:
+        for task in tasks:
+            board = task.board
+            if params.ports:
+                board.port = params.ports[0]
+            elif info and not board.port:
+                board.port = info.port
+            if params.cpu:
+                board.cpu = params.cpu
+            elif info and not board.cpu:
+                board.cpu = info.mcu
+            if info and not board.description:
+                board.description = info.description
+
+    firmware_file = kwargs.pop("firmware_file", None)
+    firmware_url = kwargs.pop("firmware_url", "")
 
     # Track whether the board was explicitly provided on CLI.
     # This prevents mixed auto-detected board/variant state from multiple
@@ -277,6 +487,20 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
     params.ignore = list(params.ignore)
     params.volumes = list(params.volumes)
     params.bootloader = BootloaderMethod(params.bootloader)
+    direct_firmware = _prepare_direct_firmware(firmware_file, firmware_url, params.ports, not params.boards)
+    if direct_firmware:
+        params.custom = True
+        if not params.boards:
+            if not direct_firmware.inferred_board or (params.ports and direct_firmware.inferred_port not in params.ports):
+                params.boards = ["?"]
+            else:
+                params.boards = [direct_firmware.inferred_board]
+                if direct_firmware.inferred_variant and not params.variant:
+                    params.variant = direct_firmware.inferred_variant
+                detected_id = direct_firmware.inferred_board
+                if direct_firmware.inferred_variant:
+                    detected_id += f"-{direct_firmware.inferred_variant}"
+                log.info(f"Detected board ID {detected_id} from firmware path")
     reflash_commands: List[str] = []
 
     # --erase and --format are mutually exclusive; only one makes sense at a time.
@@ -285,7 +509,8 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
 
     # make it simple for the user to flash one board by asking for the serial port if not specified
     if params.boards == ["?"] or params.serial == "?":  #  or params.variant == "?":
-        params.serial = ["?"]
+        if not direct_firmware or params.serial == "?":
+            params.serial = ["?"]
         # if params.variant == "?":
         #     params.boards = ["?"]  # trigger full interactive board+variant flow
         if params.boards == ["*"]:
@@ -295,7 +520,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
     # Detect connected boards if not specified,
     # and ask for input if boards cannot be detected
     all_boards = []
-    if not params.boards:
+    if not params.boards and not direct_firmware:
         # nothing specified - detect connected boards
         # Respect an explicit --serial filter instead of scanning all ports.
         include_ports = params.serial if params.serial != ["*"] else params.ports
@@ -313,8 +538,14 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
             params.boards = ["?"]
             # assume manual mode if no board is detected
             params.bootloader = BootloaderMethod("manual")
-    else:
+    elif params.boards:
         mpboard_id.resolve_board_ids(params)
+
+    direct_board_info = _direct_board_metadata(params) if direct_firmware else None
+    if direct_firmware and not params.ports:
+        direct_port = direct_board_info.port if direct_board_info and direct_board_info.port else direct_firmware.inferred_port
+        if direct_port:
+            params.ports = [direct_port]
 
     # If detection failed and the board is selected interactively, treat that
     # selection as an explicit manual target. Do not probe the same device
@@ -322,11 +553,21 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
     board_selected_interactively = params.boards == ["?"]
 
     # Ask for missing input if needed
-    params = ask_missing_params(params)
+    if direct_firmware:
+        params = ask_missing_params(
+            params,
+            ask_board=params.boards == ["?"] or params.variant == "?",
+            ask_for_port=not params.ports,
+            use_existing_port=True,
+        )
+    else:
+        params = ask_missing_params(params)
     if not params:  # Cancelled by user
         ctx.exit(2)
     assert isinstance(params, FlashParams)
     board_specified = board_specified or board_selected_interactively
+    if direct_firmware:
+        direct_board_info = _direct_board_metadata(params)
 
     if len(params.versions) > 1:
         log.error(f"Only one version can be flashed at a time, not {params.versions}")
@@ -338,6 +579,8 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
     if build_firmware:
         from mpflash.build import (
             build_firmware as build_fw,
+        )
+        from mpflash.build import (
             clean_firmware,
             detect_port_from_board_id,
             get_build_unavailable_reason,
@@ -405,7 +648,10 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
     if params.volumes:
         params.volumes = [str(Path(v)) for v in params.volumes]
 
-    if params.volumes:
+    if direct_firmware and not params.volumes:
+        tasks = _create_direct_firmware_tasks(params, all_boards)
+        _apply_direct_board_metadata(tasks, params, direct_board_info)
+    elif params.volumes:
         # Explicit UF2 mount path(s) for boards already in bootloader mode.
         if not params.boards:
             raise click.UsageError("--volume requires --board so firmware can be selected")
@@ -416,7 +662,10 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
             board_id=board_id,
             custom_firmware=params.custom,
             port=params.ports[0] if params.ports else None,
+            cpu=params.cpu,
         )
+        if direct_firmware:
+            _apply_direct_board_metadata(tasks, params, direct_board_info)
         if any(task.board.port not in UF2_PORTS for task in tasks):
             raise click.UsageError(f"--volume is only supported for UF2-capable ports ({', '.join(sorted(UF2_PORTS))})")
     elif len(params.versions) == 1 and len(params.boards) == 1 and params.serial == ["*"]:
@@ -435,6 +684,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
             board_id=board_id,
             custom_firmware=params.custom,
             port=params.ports[0] if params.ports else None,
+            cpu=params.cpu,
         )
     elif params.serial == ["*"] and params.boards:
         # Auto mode on detected boards with optional include/ignore filtering
@@ -484,7 +734,9 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
             params.versions[0],
             serial_ports=comports,
             board_id=board_id,
+            custom_firmware=params.custom,
             port=params.ports[0] if params.ports else None,
+            cpu=params.cpu,
         )
     else:
         # Single serial port auto-detection
@@ -493,23 +745,55 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
             params.versions[0],
             connected_comports=connected_comports,
         )
-    if not params.custom:
-        jid.ensure_firmware_downloaded_tasks(tasks, version=params.versions[0], force=params.force)
-    if flashed := flash_tasks(
-        tasks,
-        params.erase,
-        params.bootloader,
-        method=flash_method,
-        format_fs=params.format_fs,
-        probe_id=probe_id,
-        auto_install_packs=auto_install_packs,
-        target_override=pyocd_target,
-        assume_yes=assume_yes,
-        flash_mode=params.flash_mode,
-        retry_on_error=params.retry_on_error,
-        retry_baud=params.retry_baud,
-        retry_flash_mode=params.retry_flash_mode,
-    ):
+    try:
+        if direct_firmware:
+            firmware_path = direct_firmware.firmware_path
+            if firmware_path is None:
+                firmware_path = _download_firmware_url(direct_firmware.source_hint)
+                direct_firmware.firmware_path = firmware_path
+                direct_firmware.cleanup_path = firmware_path
+            _attach_direct_firmware(
+                tasks,
+                firmware_path,
+                direct_firmware.source_hint,
+                params.versions[0],
+                fallback_port=params.ports[0] if params.ports else "",
+                fallback_board=params.boards[0] if params.boards and params.boards[0] != "?" else "",
+                fallback_cpu=params.cpu,
+            )
+        elif not params.custom:
+            jid.ensure_firmware_downloaded_tasks(tasks, version=params.versions[0], force=params.force)
+
+        if direct_firmware and flash_method != FlashMethod.AUTO:
+            from mpflash.flash.registry import get_backend
+
+            backend = get_backend(flash_method.value)
+            if backend and backend.supported_formats and firmware_path.suffix.lower() not in backend.supported_formats:
+                raise click.UsageError(
+                    f"Backend {flash_method.value!r} cannot flash the explicitly supplied firmware "
+                    f"{firmware_path.name!r}; supported formats: {list(backend.supported_formats)}."
+                )
+
+        flashed = flash_tasks(
+            tasks,
+            params.erase,
+            params.bootloader,
+            method=flash_method,
+            format_fs=params.format_fs,
+            probe_id=probe_id,
+            auto_install_packs=auto_install_packs,
+            target_override=pyocd_target,
+            assume_yes=assume_yes,
+            flash_mode=params.flash_mode,
+            retry_on_error=params.retry_on_error,
+            retry_baud=params.retry_baud,
+            retry_flash_mode=params.retry_flash_mode,
+        )
+    finally:
+        if direct_firmware and direct_firmware.cleanup_path and direct_firmware.cleanup_path.exists():
+            direct_firmware.cleanup_path.unlink(missing_ok=True)
+
+    if flashed:
         log.info(f"Flashed {len(flashed)} boards")
         show_mcus(flashed, title="Updated boards after flashing")
         if build_firmware and reflash_commands:
