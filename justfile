@@ -13,11 +13,8 @@ sync:
 init:
   @just sync
 
-# run the MPFlash and standalone mpremoteboard test suites
-test: test-all
-
 # run all workspace tests without publishing either package
-test-all:
+test:
   uv run --extra test --extra pyocd pytest tests packages/mpremoteboard/tests
 
 # run only the MPFlash test suite against the local workspace package
@@ -43,7 +40,7 @@ coverage:
   start coverage/index.html
 
 # Build a new board databases update from the specified MicroPython repository
-gather-boards mpy="../micropython-stubs/repos/micropython": 
+gather-boards mpy="../micropython": 
   uv run python mpflash\db\gather_boards.py --mpy-path {{mpy}}
 
 # bump mpflash's version [major, minor, patch, stable, alpha, beta, rc, post, dev]
@@ -51,10 +48,7 @@ bump bump="patch":
   uv version --bump {{bump}}
 
 # build both workspace distributions into separate directories
-build: build-all
-
-# build both publishable packages locally
-build-all: build-mpremoteboard build-mpflash
+build: build-mpremoteboard build-mpflash
 
 # build only MPFlash, validating its published dependency metadata
 build-mpflash:
@@ -67,7 +61,7 @@ build-mpremoteboard:
   uv build --package mpremoteboard --no-sources --out-dir dist/mpremoteboard
 
 # test both local wheels without publishing them
-check-packages: build-all test-mpremoteboard-wheel
+check-packages: build test-mpremoteboard-wheel
   uv run --isolated --no-project python -c "import glob, subprocess; wheel = glob.glob('dist/mpflash/mpflash-*.whl')[0]; result = subprocess.run(['uv', 'run', '--isolated', '--no-project', '--find-links', 'dist/mpremoteboard', '--with', wheel, 'mpflash', '--version'], check=True, capture_output=True, text=True); print(f'Verified {result.stdout.strip()} using local mpremoteboard wheel')"
 
 # -----------------------------------------------------------------------------------------------
@@ -88,12 +82,8 @@ release bump="patch":
   git tag -a "v$(uv version --short)" -m "Release v$(uv version --short)"
   git push --follow-tags --force
 
-# manual fallback: publish both packages in dependency order
-publish: publish-all
-
-# publish both packages, with the dependency package first
 [confirm("Publish both workspace packages to PyPI? Continue?")]
-publish-all: build-all
+publish: build
   uv publish "dist/mpremoteboard/*"
   uv publish "dist/mpflash/*"
 
