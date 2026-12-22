@@ -185,14 +185,12 @@ def test_mpremoteboard_list(expected, comports, mocker: MockerFixture):
         ("run mpy_fw_info.py"),
     ],
 )
-def test_mpremoteboard_run(port, command, mocker: MockerFixture):
-    # port = "COM20"
-
+def test_mpremoteboard_run(port: str, command: str | list[str], mocker: MockerFixture):
     m_run = mocker.patch("mpremoteboard.run", return_value=(OK, ["output", "more output"]))
 
     mprb = MPFRemoteBoard(port)
     assert not mprb.connected
-    command = ["run", "mpy_fw_info.py"]
+    expected_command = command.split(" ") if isinstance(command, str) else command.copy()
     mprb.run_command(command)
 
     assert mprb.connected
@@ -202,7 +200,7 @@ def test_mpremoteboard_run(port, command, mocker: MockerFixture):
     # 1st command is python executable
     assert m_run.mock_calls[0].args[0][0] == sys.executable
     # should en in the command
-    assert m_run.mock_calls[0].args[0][-2:] == command
+    assert m_run.mock_calls[0].args[0][-2:] == expected_command
     # if port specified should start with connectbut not otherwise
     assert ("connect" in m_run.mock_calls[0].args[0]) == (port != "")
     assert (port in m_run.mock_calls[0].args[0]) == (port != "")
@@ -213,6 +211,30 @@ def test_mpremoteboard_run(port, command, mocker: MockerFixture):
     mprb.run_command(command)
     assert "resume" not in m_run.mock_calls[1].args[0]
     assert "soft-reset" not in m_run.mock_calls[1].args[0]
+    assert command == (" ".join(expected_command) if isinstance(command, str) else expected_command)
+
+
+def test_mpremoteboard_run_soft_reset_false(mocker: MockerFixture):
+    m_run = mocker.patch("mpremoteboard.run", return_value=(OK, ["output"]))
+
+    MPFRemoteBoard("COM20").run_command(["exec", "pass"], soft_reset=False)
+
+    assert "resume" not in m_run.call_args.args[0]
+    assert "soft-reset" not in m_run.call_args.args[0]
+
+
+def test_mpremoteboard_run_soft_reset_does_not_affect_next_command(mocker: MockerFixture):
+    m_run = mocker.patch("mpremoteboard.run", return_value=(OK, ["output"]))
+    board = MPFRemoteBoard("COM20")
+    command = ["exec", "pass"]
+
+    board.run_command(command, soft_reset=True)
+    board.run_command(command)
+
+    assert "soft-reset" in m_run.call_args_list[0].args[0]
+    assert "soft-reset" not in m_run.call_args_list[1].args[0]
+    assert all("resume" not in call.args[0] for call in m_run.call_args_list)
+    assert command == ["exec", "pass"]
 
 
 def test_mpremoteboard_run_soft_reset(mocker: MockerFixture):
@@ -247,7 +269,7 @@ def test_mpremoteboard_run_deprecated_resume(resume, expects_soft_reset, mocker:
     command = m_run.call_args.args[0]
     assert ("soft-reset" in command) is expects_soft_reset
     assert "resume" not in command
-    assert warning[0].filename == __file__
+    assert Path(warning[0].filename).resolve() == Path(__file__).resolve()
 
 
 @pytest.mark.parametrize("soft_reset", [False, True])
@@ -382,6 +404,22 @@ def test_mpremoteboard_info_once_bypasses_run_command(mocker: MockerFixture):
     assert board.toml == {"description": "bench"}
     assert [call.args[0][0] for call in run_once.call_args_list] == ["run", "cat"]
     run_command.assert_not_called()
+
+
+@pytest.mark.parametrize("soft_reset", [False, True])
+def test_get_mcu_info_explicit_soft_reset(soft_reset: bool, mocker: MockerFixture):
+    output = [
+        "{'port': 'rp2', 'build': '', 'arch': 'armv6m', 'family': 'micropython', "
+        "'board': 'RPI_PICO', 'board_id': 'RPI_PICO', 'cpu': 'RP2040', "
+        "'version': '1.30.0-preview', 'mpy': 'v6.3', 'description': 'Raspberry Pi Pico'}"
+    ]
+    run = mocker.patch("mpremoteboard.run", return_value=(OK, output))
+    mocker.patch.object(MPFRemoteBoard, "get_board_info_toml")
+
+    MPFRemoteBoard("COM42").get_mcu_info(soft_reset=soft_reset)
+
+    assert ("soft-reset" in run.call_args.args[0]) is soft_reset
+    assert "resume" not in run.call_args.args[0]
 
 
 @pytest.mark.parametrize(
