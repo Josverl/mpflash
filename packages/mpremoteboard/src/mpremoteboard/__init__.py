@@ -235,6 +235,7 @@ class MPRemoteBoard:
             log_errors=log_errors,
             resume=resume,
             read_toml=self.get_board_info_toml,
+            run_command=self.run_command,
         )
 
     def _probe_mcu_info(
@@ -244,6 +245,7 @@ class MPRemoteBoard:
         log_errors: bool,
         resume: bool | None,
         read_toml: Callable[[], None],
+        run_command: Callable[..., tuple[int, list[str]]],
     ) -> None:
         """Probe firmware metadata once, then read board metadata using ``read_toml``."""
         probe_path: Path | None = None
@@ -252,7 +254,7 @@ class MPRemoteBoard:
             with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False) as wrapper:
                 wrapper.write(f"exec({probe_code!r}, {{}})\n")
                 probe_path = Path(wrapper.name)
-            rc, result = self.run_command_once(
+            rc, result = run_command(
                 ["run", str(probe_path)],
                 no_info=True,
                 timeout=timeout,
@@ -322,9 +324,13 @@ class MPRemoteBoard:
 
     def get_board_info_toml(self, timeout: int = DEFAULT_TIMEOUT, *, resume: bool | None = True) -> None:
         """Read optional board metadata, allowing facade retry policies."""
-        self.get_board_info_toml_once(timeout, resume=resume)
+        self._read_board_info_toml(timeout, resume=resume, run_command=self.run_command)
 
     def get_board_info_toml_once(self, timeout: int = DEFAULT_TIMEOUT, *, resume: bool | None = True) -> None:
+        """Read optional board metadata without retrying commands."""
+        self._read_board_info_toml(timeout, resume=resume, run_command=self.run_command_once)
+
+    def _read_board_info_toml(self, timeout: int, *, resume: bool | None, run_command: Callable[..., tuple[int, list[str]]]) -> None:
         """
         Reads the content of the board_info.toml file from the connected board,
         and adds that to the board object.
@@ -337,7 +343,7 @@ class MPRemoteBoard:
         """
         was_connected = self.connected
         try:
-            rc, result = self.run_command_once(
+            rc, result = run_command(
                 ["cat", ":board_info.toml"],
                 no_info=True,
                 timeout=timeout,

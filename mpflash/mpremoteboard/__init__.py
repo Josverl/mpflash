@@ -102,6 +102,7 @@ class MPRemoteBoard(_CoreMPRemoteBoard):
             log_errors=log_errors,
             resume=resume,
             read_toml=self.get_board_info_toml_once,
+            run_command=self.run_command_once,
         )
 
     @retry(stop=stop_after_attempt(RETRIES), wait=wait_fixed(0.2), reraise=True)

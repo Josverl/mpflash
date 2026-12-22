@@ -281,6 +281,43 @@ def test_mpremoteboard_info(mocker: MockerFixture, session_fx):
     assert mprb.variant == ""
 
 
+def test_mpremoteboard_info_uses_overridden_run_command(mocker: MockerFixture):
+    board = MPRemoteBoard("/dev/ttyBENCH0")
+    info = (
+        "{'family': 'micropython', 'version': '1.24.1', 'build': '', 'port': 'esp32', "
+        "'board': 'ESP32', 'board_id': 'ESP32_GENERIC-SPIRAM', 'cpu': 'ESP32', "
+        "'mpy': 'v6.3', 'arch': 'xtensawin'}"
+    )
+    run_command = mocker.patch.object(board, "run_command", side_effect=[(0, [info]), (0, ['description = "bench"\n'])])
+    run_once = mocker.patch.object(board, "run_command_once", side_effect=AssertionError("unexpected device access"))
+
+    board.get_mcu_info()
+
+    assert board.connected
+    assert board.board_id == "ESP32_GENERIC-SPIRAM"
+    assert board.toml == {"description": "bench"}
+    assert [call.args[0][0] for call in run_command.call_args_list] == ["run", "cat"]
+    run_once.assert_not_called()
+
+
+def test_mpremoteboard_info_once_bypasses_run_command(mocker: MockerFixture):
+    board = MPRemoteBoard("/dev/ttyBENCH0")
+    info = (
+        "{'family': 'micropython', 'version': '1.24.1', 'build': '', 'port': 'esp32', "
+        "'board': 'ESP32', 'board_id': 'ESP32_GENERIC', 'cpu': 'ESP32', "
+        "'mpy': 'v6.3', 'arch': 'xtensawin'}"
+    )
+    run_command = mocker.patch.object(board, "run_command", side_effect=AssertionError("unexpected retry"))
+    run_once = mocker.patch.object(board, "run_command_once", side_effect=[(0, [info]), (0, ['description = "bench"\n'])])
+
+    board.get_mcu_info_once()
+
+    assert board.connected
+    assert board.toml == {"description": "bench"}
+    assert [call.args[0][0] for call in run_once.call_args_list] == ["run", "cat"]
+    run_command.assert_not_called()
+
+
 def test_mpremoteboard_info_resolves_reported_port(mocker: MockerFixture, session_fx):
     output = [
         "{'port': 'nrf52', 'sys_platform': 'nrf52', 'build': '', 'arch': "
@@ -396,10 +433,10 @@ def test_mpremoteboard_info_board_id_from_toml(mocker: MockerFixture, session_me
 
     mocker.patch("mpflash.mpremoteboard.run", return_value=(0, output))
 
-    def _set_toml(self, timeout=1, *, resume=True):
+    def _set_toml(self, timeout=1):
         self.toml = {"mpflash": {"board_id": "MY_CUSTOM_C6"}}
 
-    mocker.patch.object(MPRemoteBoard, "get_board_info_toml_once", _set_toml)
+    mocker.patch.object(MPRemoteBoard, "get_board_info_toml", _set_toml)
 
     mprb = MPRemoteBoard("COM15")
     mprb.get_mcu_info()
