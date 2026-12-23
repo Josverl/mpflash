@@ -25,7 +25,7 @@ from .targets import PORT_TARGETS, target_for_board
 from .udev import offer_install
 
 if TYPE_CHECKING:
-    from mpflash.mpremoteboard import MPRemoteBoard
+    from mpflash.remote_board import MPFRemoteBoard
 
 ADAPTER_SPEED_KHZ = 12000
 _SERIAL_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
@@ -111,7 +111,7 @@ def build_args(
 
 
 def flash_openocd(
-    mcu: "MPRemoteBoard",
+    mcu: "MPFRemoteBoard",
     *,
     fw_file: Path,
     probe_id: Optional[str] = None,

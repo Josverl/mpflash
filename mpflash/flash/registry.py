@@ -21,7 +21,7 @@ from mpflash.flash.base import FlashBackend
 from mpflash.flash.context import Reason
 from mpflash.flash.services import default_services
 from mpflash.logger import log
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 # Map of name -> backend instance. Insertion order is preserved.
 _backends: "dict[str, FlashBackend]" = {}
@@ -101,7 +101,7 @@ def get_backend(name: str) -> Optional[FlashBackend]:
 
 
 def select_backend(
-    mcu: MPRemoteBoard,
+    mcu: MPFRemoteBoard,
     fw_file: Path,
     requested_name: Optional[str] = None,
 ) -> FlashBackend:

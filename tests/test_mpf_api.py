@@ -48,10 +48,11 @@ def test_api_mpflash():
 def test_api_mpremoteboard():
     ## mpremoteboard
     # fmt : off
-    from mpflash.mpremoteboard import OK, ERROR, RETRIES
-    from mpflash.mpremoteboard import MPRemoteBoard
+    from mpremoteboard import MPRemoteBoard
+    from mpflash.remote_board import MPFRemoteBoard
 
     # fmt : on
+    assert issubclass(MPFRemoteBoard, MPRemoteBoard)
 
 def test_api_click():
     ## click extentsions

@@ -7,12 +7,12 @@ from esptool import FatalError
 from esptool.targets import CHIP_DEFS
 
 from mpflash.flash.builtins.esp import _chip_params, flash_esp
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 
 @pytest.fixture
 def mock_mcu():
-    mcu = MagicMock(spec=MPRemoteBoard)
+    mcu = MagicMock(spec=MPFRemoteBoard)
     mcu.port = "esp32"
     mcu.board = "ESP32_DEV"
     mcu.serialport = "/dev/ttyUSB0"

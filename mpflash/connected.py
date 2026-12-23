@@ -5,12 +5,12 @@ from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn, TimeEl
 from rich.table import Column
 
 from mpflash.common import filtered_portinfos, find_serial_by_path
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 
 def connected_ports_boards_variants(
     *, include: List[str], ignore: List[str], bluetooth: bool = False
-) -> Tuple[List[str], List[str], List[str], List[MPRemoteBoard]]:
+) -> Tuple[List[str], List[str], List[str], List[MPFRemoteBoard]]:
     """
     Returns a tuple containing lists of unique ports and boards from the connected MCUs.
     Boards that are physically connected, but give no tangible response are ignored.
@@ -19,7 +19,7 @@ def connected_ports_boards_variants(
         A tuple containing three lists:
             - A list of unique ports where MCUs are connected.
             - A list of unique board names of the connected MCUs.
-            - A list of MPRemoteBoard instances of the connected MCUs.
+            - A list of MPFRemoteBoard instances of the connected MCUs.
     """
     # conn_mcus = [b for b in list_mcus(include=include, ignore=ignore, bluetooth=bluetooth)]
     conn_mcus = [b for b in list_mcus(include=include, ignore=ignore, bluetooth=bluetooth) if b.connected]
@@ -38,12 +38,12 @@ rp_text = TextColumn("{task.description} {task.fields[device]}", table_column=Co
 rp_bar = BarColumn(bar_width=None, table_column=Column())
 
 
-def list_mcus(*, ignore: List[str], include: List[str], bluetooth: bool = False) -> List[MPRemoteBoard]:
+def list_mcus(*, ignore: List[str], include: List[str], bluetooth: bool = False) -> List[MPFRemoteBoard]:
     """
     Retrieves information about connected microcontroller boards.
 
     Returns:
-        List[MPRemoteBoard]: A list of MPRemoteBoard instances with board information.
+        List[MPFRemoteBoard]: A list of MPFRemoteBoard instances with board information.
     Raises:
         ConnectionError: If there is an error connecting to a board.
     """
@@ -53,7 +53,7 @@ def list_mcus(*, ignore: List[str], include: List[str], bluetooth: bool = False)
         bluetooth=bluetooth,
     )
     connected_mcus = [
-        MPRemoteBoard(
+        MPFRemoteBoard(
             c.device,
             location=find_serial_by_path(c.device) or c.location or c.hwid or "?",
         )

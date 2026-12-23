@@ -14,7 +14,7 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from mpflash.mpremoteboard import MPRemoteBoard
+    from mpflash.remote_board import MPFRemoteBoard
 
 
 class BootloaderActivator(ABC):
@@ -30,7 +30,7 @@ class BootloaderActivator(ABC):
     #: Short identifier (matches ``BootloaderMethod.value`` for built-ins).
     name: str = ""
 
-    def is_available(self, mcu: "MPRemoteBoard") -> bool:
+    def is_available(self, mcu: "MPFRemoteBoard") -> bool:
         """Runtime availability check for this MCU.
 
         Default returns ``True``. Activators with environmental
@@ -40,7 +40,7 @@ class BootloaderActivator(ABC):
         return True
 
     @abstractmethod
-    def activate(self, mcu: "MPRemoteBoard", *, timeout: int = 10) -> bool:
+    def activate(self, mcu: "MPFRemoteBoard", *, timeout: int = 10) -> bool:
         """Attempt to put ``mcu`` into bootloader mode.
 
         Returns ``True`` if the activator believes the attempt succeeded;

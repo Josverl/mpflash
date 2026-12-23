@@ -5,7 +5,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 
 # ---------------------------------------------------------------------------
@@ -14,7 +14,7 @@ from mpflash.mpremoteboard import MPRemoteBoard
 
 
 def _make_board(port="COM1"):
-    board = MPRemoteBoard(port)
+    board = MPFRemoteBoard(port)
     board.board_id = "PYBD_SF2"
     board.port = "stm32"
     board.serialport = port

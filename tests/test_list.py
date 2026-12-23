@@ -8,7 +8,7 @@ import rich.measure
 
 import mpflash.list
 from mpflash.list import mcu_table, usb_device_description
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 pytestmark = [pytest.mark.mpflash]
 
@@ -28,7 +28,7 @@ mcus_2_txt = """
     }
 ]
 """
-mcus_2 = jsons.loads(mcus_2_txt, List[MPRemoteBoard])
+mcus_2 = jsons.loads(mcus_2_txt, List[MPFRemoteBoard])
 
 
 @pytest.mark.parametrize(
@@ -54,7 +54,7 @@ def test_mcu_table_width(term_width: int, mcus, has_build: bool):
 
 
 def test_mcu_table_shows_reported_port_on_second_line():
-    mcu = MPRemoteBoard("COM8")
+    mcu = MPFRemoteBoard("COM8")
     mcu.family = "micropython"
     mcu.port = "nrf"
     mcu.sys_platform = "nrf52"
@@ -67,7 +67,7 @@ def test_mcu_table_shows_reported_port_on_second_line():
 
 
 def test_usb_device_description_includes_available_pyserial_details():
-    mcu = MPRemoteBoard("COM41")
+    mcu = MPFRemoteBoard("COM41")
     mcu.vid = 0x1D50
     mcu.pid = 0x6196
     mcu.usb_manufacturer = "Microsoft"
@@ -77,7 +77,7 @@ def test_usb_device_description_includes_available_pyserial_details():
     assert usb_device_description(mcu) == ("1d50:6196\nMicrosoft USB Serial Device")
 
 
-# def mock_get_mcu_info(self: MPRemoteBoard):
+# def mock_get_mcu_info(self: MPFRemoteBoard):
 #     self.connected = True
 #     self.family = "micropython"
 #     self.cpu = "ESP32"
@@ -91,10 +91,10 @@ def test_usb_device_description_includes_available_pyserial_details():
 # def test_list_mcus(mocker: MockerFixture):
 
 #     mocker.patch(
-#         "mpflash.list.MPRemoteBoard.connected_comports",
+#         "mpflash.list.MPFRemoteBoard.connected_comports",
 #         return_value=[MagicMock(device="COM1")],
 #     )
 
-#     mocker.patch("mpflash.list.MPRemoteBoard.get_mcu_info", mock_get_mcu_info)
+#     mocker.patch("mpflash.list.MPFRemoteBoard.get_mcu_info", mock_get_mcu_info)
 #     result = list_mcus(include=["*"], ignore=["COM2"], bluetooth=False)
 #     assert len(result) == 1

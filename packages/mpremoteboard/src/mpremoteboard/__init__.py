@@ -10,6 +10,7 @@ import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import ClassVar, TypeVar
 
 import serial.tools.list_ports
 
@@ -33,13 +34,21 @@ ERROR = -1
 ON_WSL2 = bool(sys.platform == "linux" and Path("/proc/version").exists() and "microsoft" in Path("/proc/version").read_text().lower())
 
 DEFAULT_TIMEOUT = 4 if ON_WSL2 else 2
+_T = TypeVar("_T")
 ###############################################################################################
 
 
 class MPRemoteBoard:
-    """Raw MicroPython board connection and metadata API."""
+    """Raw MicroPython board connection and metadata API.
+
+    Subclasses can configure ``retry_policies`` with operation names mapped to
+    ``(attempts, delay_seconds)`` pairs, and override the package-neutral
+    resolution and restart hooks.
+    """
 
     _logger = log
+    retry_policies: ClassVar[dict[str, tuple[int, float]]] = {}
+    _restart_probe_exceptions: ClassVar[tuple[type[BaseException], ...]] = (ConnectionError, MPRemoteBoardError)
 
     def __init__(self, serialport: str = "", update: bool = False, *, location: str = ""):
         """
@@ -212,6 +221,22 @@ class MPRemoteBoard:
         self.serialport = candidates[0].device
         return True
 
+    def _with_retries(self, operation_name: str, operation: Callable[[], _T]) -> _T:
+        """Run an operation under the retry policy configured by a subclass."""
+        attempts, wait_seconds = self.retry_policies.get(operation_name, (1, 0.0))
+        if attempts < 1 or wait_seconds < 0:
+            raise ValueError(f"Invalid retry policy for {operation_name!r}")
+
+        for attempt in range(attempts):
+            try:
+                return operation()
+            except Exception:
+                if attempt + 1 == attempts:
+                    raise
+                if wait_seconds:
+                    time.sleep(wait_seconds)
+        raise AssertionError("retry loop exited without returning or raising")
+
     def get_mcu_info(
         self,
         timeout: int = DEFAULT_TIMEOUT,
@@ -230,12 +255,31 @@ class MPRemoteBoard:
         Raises:
         - ConnectionError: If failed to get mcu_info for the serial port.
         """
+        self._with_retries(
+            "get_mcu_info",
+            lambda: self._probe_mcu_info(
+                timeout,
+                log_errors=log_errors,
+                resume=resume,
+                read_toml=self.get_board_info_toml,
+                run_command=self.run_command,
+            ),
+        )
+
+    def get_mcu_info_once(
+        self,
+        timeout: int = DEFAULT_TIMEOUT,
+        *,
+        log_errors: bool = True,
+        resume: bool | None = True,
+    ) -> None:
+        """Probe firmware metadata once without retrying commands or the probe."""
         self._probe_mcu_info(
             timeout,
             log_errors=log_errors,
             resume=resume,
-            read_toml=self.get_board_info_toml,
-            run_command=self.run_command,
+            read_toml=self.get_board_info_toml_once,
+            run_command=self.run_command_once,
         )
 
     def _probe_mcu_info(
@@ -323,8 +367,11 @@ class MPRemoteBoard:
         """Hook for applications to apply package-specific TOML metadata."""
 
     def get_board_info_toml(self, timeout: int = DEFAULT_TIMEOUT, *, resume: bool | None = True) -> None:
-        """Read optional board metadata, allowing facade retry policies."""
-        self._read_board_info_toml(timeout, resume=resume, run_command=self.run_command)
+        """Read optional board metadata under the configured retry policy."""
+        self._with_retries(
+            "get_board_info_toml",
+            lambda: self._read_board_info_toml(timeout, resume=resume, run_command=self.run_command),
+        )
 
     def get_board_info_toml_once(self, timeout: int = DEFAULT_TIMEOUT, *, resume: bool | None = True) -> None:
         """Read optional board metadata without retrying commands."""
@@ -441,13 +488,16 @@ class MPRemoteBoard:
         Returns:
         - bool: True if the command succeeded, False otherwise.
         """
-        return self.run_command_once(
-            cmd,
-            log_errors=log_errors,
-            no_info=no_info,
-            timeout=timeout,
-            resume=resume,
-            **kwargs,
+        return self._with_retries(
+            "run_command",
+            lambda: self.run_command_once(
+                cmd,
+                log_errors=log_errors,
+                no_info=no_info,
+                timeout=timeout,
+                resume=resume,
+                **kwargs,
+            ),
         )
 
     def run_command_once(
@@ -475,8 +525,12 @@ class MPRemoteBoard:
         return result
 
     def _run(self, cmd: list[str], timeout: int, log_errors: bool, no_info: bool, **kwargs):
-        """Execute one mpremote attempt; overridable by compatibility facades."""
-        return run(cmd, timeout, log_errors, no_info, **kwargs)
+        """Execute one mpremote attempt, converting timeouts to a failed result."""
+        try:
+            return run(cmd, timeout, log_errors, no_info, **kwargs)
+        except TimeoutError as exc:
+            self._log.debug(str(exc))
+            return ERROR, []
 
     def mip_install(self, name: str) -> bool:
         """
@@ -490,19 +544,37 @@ class MPRemoteBoard:
         """
         # install createstubs to the board
         cmd = ["mip", "install", name]
-        result = self.run_command(cmd)[0] == OK
-        self.connected = True
-        return result
+
+        def install() -> bool:
+            result = self.run_command(cmd)[0] == OK
+            self.connected = True
+            return result
+
+        return self._with_retries("mip_install", install)
 
     def wait_for_restart(self, timeout: int = 10) -> bool:
         """Wait for the board to restart, using one probe per second."""
+        self._prepare_restart_wait()
         for _ in range(timeout):
             time.sleep(1)
-            self._refresh_serialport()
-            with contextlib.suppress(ConnectionError, MPRemoteBoardError):
-                self.get_mcu_info(log_errors=False, resume=True)
+            port_available = self._refresh_serialport()
+            self._on_restart_port_status(port_available)
+            try:
+                self.get_mcu_info_once(log_errors=False, resume=True)
                 return True
+            except self._restart_probe_exceptions:
+                continue
+        self._on_restart_wait_timeout()
         return False
+
+    def _prepare_restart_wait(self) -> None:
+        """Hook for integrations to prepare board-specific restart handling."""
+
+    def _on_restart_port_status(self, port_available: bool) -> None:
+        """Hook called after checking whether the serial port has returned."""
+
+    def _on_restart_wait_timeout(self) -> None:
+        """Hook called when the board does not return before the timeout."""
 
     def to_dict(self) -> dict:
         """

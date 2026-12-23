@@ -11,11 +11,11 @@ import sys
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Protocol, Tuple
 
 from mpflash.errors import MPFlashError
 from mpflash.logger import log
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 # =============================================================================
 # Known Dependency Issues
@@ -205,13 +205,26 @@ def is_pyocd_available() -> bool:
 # MCU Information Parsing
 # =============================================================================
 
+class _MCUInfo(Protocol):
+    @property
+    def board_id(self) -> str: ...
 
-def parse_mcu_info(mcu: MPRemoteBoard) -> Dict[str, str]:
+    @property
+    def cpu(self) -> str: ...
+
+    @property
+    def description(self) -> str: ...
+
+    @property
+    def port(self) -> str: ...
+
+
+def parse_mcu_info(mcu: _MCUInfo) -> Dict[str, str]:
     """
     Parse MCU information from connected device.
 
     Args:
-        mcu: Connected MPRemoteBoard instance
+        mcu: Board metadata provider
 
     Returns:
         Dictionary with parsed MCU information:
@@ -589,12 +602,12 @@ def auto_install_pack_for_target(chip_family: str) -> bool:
 _target_cache = {}
 
 
-def detect_pyocd_target(mcu: MPRemoteBoard, auto_install_packs: bool = True) -> Optional[str]:
+def detect_pyocd_target(mcu: _MCUInfo, auto_install_packs: bool = True) -> Optional[str]:
     """
     Detect pyOCD target type for a connected MCU with automatic pack installation.
 
     Args:
-        mcu: Connected MPRemoteBoard instance
+        mcu: Board metadata provider
         auto_install_packs: If True, automatically install missing CMSIS packs
 
     Returns:
@@ -683,12 +696,12 @@ def detect_pyocd_target(mcu: MPRemoteBoard, auto_install_packs: bool = True) -> 
         return None
 
 
-def is_pyocd_supported(mcu: MPRemoteBoard) -> bool:
+def is_pyocd_supported(mcu: MPFRemoteBoard) -> bool:
     """
     Check if MCU is supported by pyOCD.
 
     Args:
-        mcu: MPRemoteBoard instance
+        mcu: MPFRemoteBoard instance
 
     Returns:
         True if pyOCD can program this MCU
@@ -696,12 +709,12 @@ def is_pyocd_supported(mcu: MPRemoteBoard) -> bool:
     return detect_pyocd_target(mcu, auto_install_packs=False) is not None
 
 
-def get_unsupported_reason(mcu: MPRemoteBoard) -> str:
+def get_unsupported_reason(mcu: MPFRemoteBoard) -> str:
     """
     Get actionable reason why MCU is not supported by pyOCD.
 
     Args:
-        mcu: MPRemoteBoard instance
+        mcu: MPFRemoteBoard instance
 
     Returns:
         Human-readable reason string with suggested actions
@@ -756,8 +769,8 @@ class MCUIdentifier:
     port: str
 
     @classmethod
-    def from_mcu(cls, mcu: MPRemoteBoard) -> "MCUIdentifier":
-        """Create identifier from MPRemoteBoard instance."""
+    def from_mcu(cls, mcu: MPFRemoteBoard) -> "MCUIdentifier":
+        """Create identifier from MPFRemoteBoard instance."""
         return cls(
             board_id=mcu.board_id or "unknown",
             cpu=mcu.cpu or "unknown",
@@ -769,14 +782,4 @@ class MCUIdentifier:
 @lru_cache(maxsize=128)
 def cached_target_lookup(mcu_id: MCUIdentifier) -> Optional[str]:
     """Cached version of target lookup for performance."""
-
-    # Create minimal MCU-like object for parsing
-    class MCUProxy:
-        def __init__(self, mcu_id: MCUIdentifier):
-            self.board_id = mcu_id.board_id
-            self.cpu = mcu_id.cpu
-            self.description = mcu_id.description
-            self.port = mcu_id.port
-
-    proxy = MCUProxy(mcu_id)
-    return detect_pyocd_target(proxy, auto_install_packs=False)
+    return detect_pyocd_target(mcu_id, auto_install_packs=False)

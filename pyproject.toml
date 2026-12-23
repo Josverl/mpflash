@@ -189,7 +189,6 @@ branch = true
 source = ["mpflash"]
 omit = [
     # micropython code
-    "mpflash/mpremoteboard/mpy_fw_info.py",
     # vendored 
     "mpflash/vendor/*",
     # pytest code

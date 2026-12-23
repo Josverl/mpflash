@@ -266,7 +266,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
     from mpflash.flash import flash_tasks
     from mpflash.flash.worklist import FlashTask, FlashTaskList, create_worklist
     from mpflash.list import show_mcus
-    from mpflash.mpremoteboard import MPRemoteBoard
+    from mpflash.remote_board import MPFRemoteBoard
 
     def _create_worklist_or_fail(*create_args, **create_kwargs) -> FlashTaskList:
         """Create a worklist and raise a user-friendly CLI error on invalid input."""
@@ -386,7 +386,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
                 source=source,
             )
 
-    def _create_direct_firmware_tasks(params: FlashParams, detected_boards: list[MPRemoteBoard]) -> FlashTaskList:
+    def _create_direct_firmware_tasks(params: FlashParams, detected_boards: list[MPFRemoteBoard]) -> FlashTaskList:
         """Create tasks for direct firmware without requiring a board database entry."""
         from fnmatch import fnmatch
 
@@ -409,7 +409,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
         tasks: FlashTaskList = []
 
         for serial in comports:
-            board = by_serial.get(serial) or MPRemoteBoard(serial)
+            board = by_serial.get(serial) or MPFRemoteBoard(serial)
             if params.ports and not board.port:
                 board.port = params.ports[0]
             if params.boards and params.boards[0] != "?" and not board.board_id:
@@ -714,7 +714,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
         if not comports:
             serial_filter = ", ".join(params.serial)
             raise click.UsageError(f"No serial ports matched: {serial_filter}. Check the port name, or use '--serial *' to auto-detect.")
-        connected_comports = [MPRemoteBoard(port, update=True) for port in comports]
+        connected_comports = [MPFRemoteBoard(port, update=True) for port in comports]
         tasks = _create_worklist_or_fail(
             params.versions[0],
             connected_comports=connected_comports,
@@ -740,7 +740,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
         )
     else:
         # Single serial port auto-detection
-        connected_comports = [MPRemoteBoard(params.serial[0])]
+        connected_comports = [MPFRemoteBoard(params.serial[0])]
         tasks = _create_worklist_or_fail(
             params.versions[0],
             connected_comports=connected_comports,

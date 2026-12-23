@@ -8,7 +8,7 @@ from mpflash.common import BootloaderMethod
 from mpflash.db.models import Firmware
 from mpflash.flash import flash_tasks
 from mpflash.flash.worklist import FlashTask, FlashTaskList
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 pytestmark = [pytest.mark.mpflash]
 
@@ -17,7 +17,7 @@ pytestmark = [pytest.mark.mpflash]
 def test_enter_bootloader(mocker: MockerFixture, bl_method):
     # test if each of the bootloaders can be called
     # test enter_bootloader
-    board = MPRemoteBoard("COM1")
+    board = MPFRemoteBoard("COM1")
     board.port = "stm32"
     m_bl_mpy = mocker.patch("mpflash.bootloader.builtins.mpy.enter_bootloader_mpy", return_value=True)
     m_bl_man = mocker.patch("mpflash.bootloader.builtins.manual.enter_bootloader_manual", return_value=True)
@@ -39,7 +39,7 @@ def test_enter_bootloader(mocker: MockerFixture, bl_method):
 
 def test_enter_bootloader_auto(mocker: MockerFixture):
     # test if each of the bootloaders is called as retry
-    board = MPRemoteBoard("COM1")
+    board = MPFRemoteBoard("COM1")
     board.port = "stm32"
     # first 2 will fail
     m_bl_tch = mocker.patch("mpflash.bootloader.builtins.touch1200.enter_bootloader_touch_1200bps", return_value=False)
@@ -63,7 +63,7 @@ def test_enter_bootloader_stops_fallbacks_when_serial_port_disappears(
     mocker: MockerFixture,
 ):
     """Let the backend finish waiting after an expected USB transition."""
-    board = MPRemoteBoard("COM30")
+    board = MPFRemoteBoard("COM30")
     board.port = "rp2"
     m_bl_mpy = mocker.patch(
         "mpflash.bootloader.builtins.mpy.enter_bootloader_mpy",
@@ -83,7 +83,7 @@ def test_enter_bootloader_stops_fallbacks_when_serial_port_disappears(
         "mpflash.bootloader.activate.in_bootloader",
         side_effect=[False, True],
     )
-    mocker.patch.object(MPRemoteBoard, "connected_comports", return_value=[])
+    mocker.patch.object(MPFRemoteBoard, "connected_comports", return_value=[])
     mocker.patch("mpflash.bootloader.activate.time.sleep")
 
     result = enter_bootloader(board, method=BootloaderMethod.AUTO)
@@ -100,12 +100,12 @@ def test_flash_tasks(mocker: MockerFixture, test_fw_path: Path, bootloader, port
     m_flash_uf2 = mocker.patch("mpflash.flash.builtins.uf2.flash_uf2")
     m_flash_stm32 = mocker.patch("mpflash.flash.builtins.dfu.flash_stm32")
     m_flash_esp = mocker.patch("mpflash.flash.builtins.esp.flash_esp")
-    mocker.patch("mpflash.bootloader.builtins.mpy.MPRemoteBoard.run_command")
+    mocker.patch("mpflash.bootloader.builtins.mpy.MPFRemoteBoard.run_command")
     m_bootloader = mocker.patch("mpflash.bootloader.activate.enter_bootloader")
     mocker.patch("serial.tools.list_ports.grep", return_value=[])
     # use
     mocker.patch("mpflash.flash.config._firmware_folder", test_fw_path)
-    board = MPRemoteBoard("COM1")
+    board = MPFRemoteBoard("COM1")
     board.port = "esp32"
 
     # Pick a firmware path with the right extension for the port so the

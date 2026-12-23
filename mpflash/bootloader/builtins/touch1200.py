@@ -10,10 +10,10 @@ from mpflash.bootloader.base import BootloaderActivator
 from mpflash.bootloader.registry import register
 from mpflash.errors import MPFlashError
 from mpflash.logger import log
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 
-def enter_bootloader_touch_1200bps(mcu: MPRemoteBoard, timeout: int = 10):
+def enter_bootloader_touch_1200bps(mcu: MPFRemoteBoard, timeout: int = 10):
     """Touch the serial port at 1200 baud to trigger the bootloader."""
     if not mcu.serialport:
         raise MPFlashError("No serial port specified")
@@ -41,7 +41,7 @@ class Touch1200Activator(BootloaderActivator):
 
     name = "touch1200"
 
-    def activate(self, mcu: MPRemoteBoard, *, timeout: int = 10) -> bool:
+    def activate(self, mcu: MPFRemoteBoard, *, timeout: int = 10) -> bool:
         return enter_bootloader_touch_1200bps(mcu, timeout=timeout)
 
 

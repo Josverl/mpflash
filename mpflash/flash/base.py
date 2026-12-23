@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, FrozenSet, Optional, Tuple
 from mpflash.flash.context import FlashContext, FlashResult, Platform, Reason
 
 if TYPE_CHECKING:
-    from mpflash.mpremoteboard import MPRemoteBoard
+    from mpflash.remote_board import MPFRemoteBoard
 
 
 class FlashBackend(ABC):
@@ -63,7 +63,7 @@ class FlashBackend(ABC):
 
     def supports(
         self,
-        mcu: "MPRemoteBoard",
+        mcu: "MPFRemoteBoard",
         fw_file: Path,
         platform: Platform,
     ) -> Optional[Reason]:
@@ -105,7 +105,7 @@ class FlashBackend(ABC):
     #: depends on the MCU.
     preferred_bootloaders: Tuple[str, ...] = ()
 
-    def get_preferred_bootloaders(self, mcu: "MPRemoteBoard") -> Tuple[str, ...]:
+    def get_preferred_bootloaders(self, mcu: "MPFRemoteBoard") -> Tuple[str, ...]:
         """Return the activator names this backend prefers for ``mcu``.
 
         Default returns :attr:`preferred_bootloaders`. Override when the
@@ -114,7 +114,7 @@ class FlashBackend(ABC):
         """
         return self.preferred_bootloaders
 
-    def is_board_ready(self, mcu: "MPRemoteBoard") -> bool:
+    def is_board_ready(self, mcu: "MPFRemoteBoard") -> bool:
         """Return ``True`` when the board is ready for this backend to flash.
 
         Used by :func:`mpflash.bootloader.activate.enter_bootloader` to

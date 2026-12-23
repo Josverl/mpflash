@@ -4,6 +4,7 @@ import subprocess
 import sys
 from importlib.metadata import requires
 from pathlib import Path
+from typing import ClassVar
 
 import mpremoteboard
 import pytest
@@ -97,6 +98,47 @@ def test_raw_command_uses_legacy_resume(resume: bool | None, monkeypatch: pytest
 
     assert ("resume" in commands[0]) is (resume is not False)
     assert "soft-reset" not in commands[0]
+
+
+def test_retry_policy_can_be_configured_by_subclass(monkeypatch: pytest.MonkeyPatch):
+    class RetryingBoard(mpremoteboard.MPRemoteBoard):
+        retry_policies: ClassVar[dict[str, tuple[int, float]]] = {"get_mcu_info": (2, 0)}
+
+    board = RetryingBoard("COM42")
+    attempts = 0
+    raw_info = (
+        "{'family': 'micropython', 'version': '1.27.0', 'build': '', 'port': 'rp2', "
+        "'cpu': 'RP2040', 'arch': 'armv6m', 'mpy': 'v6.3', 'board': 'RPI_PICO'}"
+    )
+
+    def fake_run(command: list[str], timeout: int, log_errors: bool, no_info: bool, **kwargs) -> tuple[int, list[str]]:
+        nonlocal attempts
+        if command[-1].endswith(".py"):
+            attempts += 1
+            return (2, []) if attempts == 1 else (0, [raw_info])
+        return 1, []
+
+    monkeypatch.setattr(board, "_run", fake_run)
+    board.get_mcu_info()
+
+    assert attempts == 2
+    assert board.connected
+
+
+def test_run_command_converts_timeouts_to_failed_results(monkeypatch: pytest.MonkeyPatch):
+    board = mpremoteboard.MPRemoteBoard("COM42")
+    calls = 0
+
+    def timeout(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(mpremoteboard, "run", timeout)
+
+    assert board.run_command(["exec", "pass"]) == (mpremoteboard.ERROR, [])
+    assert calls == 1
+    assert not board.connected
 
 
 def test_normal_probe_reads_toml_through_public_method(monkeypatch: pytest.MonkeyPatch):

@@ -236,7 +236,12 @@ def flash_tasks(
                     mcu.toml["mpflash"]["custom_id"] = fw_info.custom_id
                 else:
                     mcu.toml["mpflash"].pop("custom_id", None)
-                mcu.set_board_info_toml()
+                from mpremoteboard import MPRemoteBoardError
+
+                try:
+                    mcu.set_board_info_toml()
+                except MPRemoteBoardError as exc:
+                    raise MPFlashError(str(exc)) from exc
             if format_fs:
                 from mpflash.flash.format_fs import format_filesystem
 

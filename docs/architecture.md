@@ -9,10 +9,10 @@ MPFlash is a command-line tool and Python library for managing MicroPython firmw
 The uv workspace contains the independently buildable `mpremoteboard`
 distribution in `packages/mpremoteboard`. It owns raw board discovery,
 `mpremote` execution, firmware probing, and board-side filesystem scripts, and
-does not import MPFlash. The `mpflash.mpremoteboard` module is a compatibility
-facade that adds MPFlash's database-backed identity resolution and legacy
-configuration/default behavior. Firmware lookup, CLI configuration, and
-backup orchestration remain in MPFlash.
+does not import MPFlash. MPFlash's `mpflash.remote_board` integration adapter
+adds database-backed identity resolution and legacy configuration/default
+behavior without maintaining a second `mpremoteboard` package. Firmware
+lookup, CLI configuration, and backup orchestration remain in MPFlash.
 
 ## System Architecture
 

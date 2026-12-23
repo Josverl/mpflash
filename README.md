@@ -208,9 +208,10 @@ board.get_mcu_info(resume=True)
 ```
 
 This package reports raw board metadata and preserves interpreter state by
-default. Existing `mpflash.mpremoteboard` imports remain the MPFlash-enriched
-compatibility API. The standalone distribution is buildable from this
-repository; publication is handled separately.
+default. MPFlash-only integration behavior lives in `mpflash.remote_board`;
+the published board API has a single implementation in `packages/mpremoteboard`.
+The standalone distribution is buildable from this repository; publication is
+handled separately.
 
 ## Detailed usage
 You can list the connected boards using the following command:

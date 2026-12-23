@@ -1,7 +1,7 @@
 """Shared services available to every flash backend.
 
 Backends call into these helpers instead of importing
-``mpflash.bootloader.activate``, ``MPRemoteBoard.wait_for_restart``, etc.
+``mpflash.bootloader.activate``, ``MPFRemoteBoard.wait_for_restart``, etc.
 directly. This keeps every backend (in-tree or plugin) loosely coupled to
 ``mpflash`` internals and makes them easy to test by injecting a fake
 ``FlashServices``.
@@ -19,18 +19,18 @@ from mpflash.logger import log as _log
 if TYPE_CHECKING:
     from mpflash.common import BootloaderMethod
     from mpflash.flash.base import FlashBackend
-    from mpflash.mpremoteboard import MPRemoteBoard
+    from mpflash.remote_board import MPFRemoteBoard
 
 
 def _detect_current_platform() -> Platform:
     """Detect the host platform, including WSL2.
 
-    Uses the existing ``ON_WSL2`` flag from ``mpflash.mpremoteboard`` rather
+    Uses the existing ``ON_WSL2`` flag from ``mpremoteboard`` rather
     than re-implementing the ``/proc/version`` probe.
     """
     # JIT import — keeps ``mpremoteboard`` from being eagerly loaded just to
     # decide the platform name (e.g. for ``mpflash plugins``).
-    from mpflash.mpremoteboard import ON_WSL2
+    from mpremoteboard import ON_WSL2
 
     if sys.platform == "win32":
         return Platform.WINDOWS
@@ -57,7 +57,7 @@ class FlashServices:
 
     def enter_bootloader(
         self,
-        mcu: "MPRemoteBoard",
+        mcu: "MPFRemoteBoard",
         method: "BootloaderMethod",
         timeout: int = 10,
         wait_after: int = 2,
@@ -81,10 +81,10 @@ class FlashServices:
             backend=backend,
         )
 
-    def wait_for_restart(self, mcu: "MPRemoteBoard", timeout: int = 10) -> None:
+    def wait_for_restart(self, mcu: "MPFRemoteBoard", timeout: int = 10) -> None:
         mcu.wait_for_restart(timeout=timeout)
 
-    def reenumerate(self, mcu: "MPRemoteBoard") -> None:
+    def reenumerate(self, mcu: "MPFRemoteBoard") -> None:
         """Refresh USB enumeration for the board after a flash + restart."""
         try:
             mcu.get_mcu_info()

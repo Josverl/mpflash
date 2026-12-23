@@ -13,7 +13,7 @@ from mpflash.flash.registry import register
 from mpflash.logger import log
 
 if TYPE_CHECKING:
-    from mpflash.mpremoteboard import MPRemoteBoard
+    from mpflash.remote_board import MPFRemoteBoard
 
 
 class DFUBackend(FlashBackend):
@@ -28,7 +28,7 @@ class DFUBackend(FlashBackend):
 
     preferred_bootloaders: Tuple[str, ...] = ("touch1200", "mpy", "manual")
 
-    def is_board_ready(self, mcu: "MPRemoteBoard") -> bool:
+    def is_board_ready(self, mcu: "MPFRemoteBoard") -> bool:
         import time
 
         if _is_windows():

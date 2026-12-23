@@ -4,7 +4,7 @@ from rich.progress import track
 from rich.table import Table
 
 from mpflash.config import config
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 from mpflash.versions import clean_version
 
 from .logger import console
@@ -12,7 +12,7 @@ from .logger import console
 COL_HIGHLIGHT = "[italic bright_cyan]"
 
 
-def usb_device_description(mcu: MPRemoteBoard) -> str:
+def usb_device_description(mcu: MPFRemoteBoard) -> str:
     """Format the VID:PID and available USB descriptors without duplicates."""
     descriptors = []
     for value in (
@@ -31,7 +31,7 @@ def usb_device_description(mcu: MPRemoteBoard) -> str:
 
 
 def show_mcus(
-    conn_mcus: List[MPRemoteBoard],
+    conn_mcus: List[MPFRemoteBoard],
     title: str = "Connected boards",
     refresh: bool = True,
     *,
@@ -49,7 +49,7 @@ def abbrv_family(family: str, is_wide: bool) -> str:
 
 
 def mcu_table(
-    conn_mcus: List[MPRemoteBoard],
+    conn_mcus: List[MPFRemoteBoard],
     title: str = "Connected boards",
     refresh: bool = True,
     *,

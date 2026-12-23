@@ -4,11 +4,11 @@ from mpflash.common import BootloaderMethod
 from mpflash.flash.builtins.uf2.erase import ERASE_SCRIPT, erase_filesystem
 from mpflash.flash.builtins.uf2_backend import UF2Backend
 from mpflash.flash.context import FlashContext
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 
 def _mcu(port="rp2", serialport="COM7"):
-    mcu = MPRemoteBoard(serialport)
+    mcu = MPFRemoteBoard(serialport)
     mcu.port = port
     mcu.board = "RPI_PICO"
     mcu.serialport = serialport
@@ -40,7 +40,7 @@ def test_erase_skips_without_serial_port(mocker):
 
 def test_erase_falls_back_when_port_not_live(mocker):
     mcu = _mcu()
-    mocker.patch.object(MPRemoteBoard, "connected_comports", return_value=[])
+    mocker.patch.object(MPFRemoteBoard, "connected_comports", return_value=[])
     run = mocker.patch.object(mcu, "run_command")
 
     # Board is already in the bootloader (port gone) -> cannot erase over serial.
@@ -50,7 +50,7 @@ def test_erase_falls_back_when_port_not_live(mocker):
 
 def test_erase_runs_script_and_confirms_reconnect(mocker):
     mcu = _mcu()
-    mocker.patch.object(MPRemoteBoard, "connected_comports", return_value=["COM7"])
+    mocker.patch.object(MPFRemoteBoard, "connected_comports", return_value=["COM7"])
     run = mocker.patch.object(mcu, "run_command", return_value=(0, []))
     mocker.patch.object(mcu, "wait_for_restart", return_value=True)
 
@@ -62,7 +62,7 @@ def test_erase_runs_script_and_confirms_reconnect(mocker):
 
 def test_erase_returns_false_when_board_does_not_reconnect(mocker):
     mcu = _mcu()
-    mocker.patch.object(MPRemoteBoard, "connected_comports", return_value=["COM7"])
+    mocker.patch.object(MPFRemoteBoard, "connected_comports", return_value=["COM7"])
     mocker.patch.object(mcu, "run_command", side_effect=OSError("port reset"))
     mocker.patch.object(mcu, "wait_for_restart", return_value=False)
 

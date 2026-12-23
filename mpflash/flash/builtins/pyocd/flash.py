@@ -20,7 +20,7 @@ import sys
 from mpflash.common import udev_rules_error_message
 from mpflash.logger import log
 from mpflash.errors import MPFlashError
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 from mpflash.flash.builtins.pyocd.probes import DebugProbe
 from .core import (
     detect_pyocd_target,
@@ -427,7 +427,7 @@ class PyOCDFlash:
 
     def __init__(
         self,
-        mcu: MPRemoteBoard,
+        mcu: MPFRemoteBoard,
         probe_id: Optional[str] = None,
         auto_install_packs: bool = True,
         target_override: Optional[str] = None,
@@ -436,7 +436,7 @@ class PyOCDFlash:
         Initialize PyOCD flash programmer.
 
         Args:
-            mcu: MPRemoteBoard instance with board information
+            mcu: MPFRemoteBoard instance with board information
             probe_id: Specific probe unique ID to use (optional)
             auto_install_packs: Automatically install missing CMSIS packs
             target_override: Explicit pyOCD target name override (optional)
@@ -601,7 +601,7 @@ def find_pyocd_probe(probe_id: Optional[str] = None) -> Optional[PyOCDProbe]:
 
 
 def flash_pyocd(
-    mcu: MPRemoteBoard,
+    mcu: MPFRemoteBoard,
     fw_file: Path,
     erase: bool = False,
     probe_id: Optional[str] = None,
@@ -613,7 +613,7 @@ def flash_pyocd(
     Flash MCU using pyOCD SWD/JTAG interface.
 
     Args:
-        mcu: MPRemoteBoard instance with board information
+        mcu: MPFRemoteBoard instance with board information
         fw_file: Path to firmware file
         erase: Whether to erase flash before programming
         probe_id: Specific debug probe ID to use (optional)

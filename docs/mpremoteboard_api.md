@@ -2,14 +2,14 @@
 
 The standalone `mpremoteboard` distribution provides serial discovery, raw
 MicroPython board metadata, and `mpremote` command execution without importing
-MPFlash, its firmware database, or its CLI configuration. MPFlash keeps the
-`mpflash.mpremoteboard` compatibility facade for enriched board identity and
+MPFlash, its firmware database, or its CLI configuration. MPFlash uses the
+`mpflash.remote_board` integration adapter for enriched board identity and
 legacy reset/retry defaults. The standalone distribution is buildable from the
 workspace; its publication is tracked separately.
 
-Use `mpremoteboard.MPRemoteBoard` for the lightweight API. Use
-`mpflash.mpremoteboard.MPRemoteBoard` when you need MPFlash's database-backed
-board matching and its historical behavior.
+Use `mpremoteboard.MPRemoteBoard` for the published lightweight API. MPFlash
+internally uses `mpflash.remote_board.MPFRemoteBoard` for database-backed
+board matching and historical behavior.
 
 **Common use cases**
 - Identify connected boards, including vendor/product IDs and board IDs.
@@ -216,20 +216,22 @@ rc, lines = run(["python", "-m", "mpremote", "connect", "/dev/ttyACM0", "ls"])
 print(rc, "".join(lines))
 ```
 
-### MPFlash compatibility facade
+### MPFlash integration adapter
 
-Existing imports from `mpflash.mpremoteboard` remain supported. That facade
-adds MPFlash's database-backed board ID/port matching, applies MPFlash-specific
-`board_info.toml` overrides, and retains the previous default reset and retry
-policies. It delegates command execution and raw probing to the standalone
-package.
+MPFlash's internal `MPFRemoteBoard` subclass adds database-backed board
+ID/port matching, applies MPFlash-specific `board_info.toml` overrides, and
+configures retry/reset policies through the package's extension points. The
+package owns probing, retries, command execution, and restart polling; the
+subclass supplies only MPFlash-specific matching, TOML, logging, and WSL2
+configuration. Import the published board API from `mpremoteboard`;
+`mpflash.mpremoteboard` is no longer provided.
 
 ### Notes
 
 - Most commands rely on `mpremote` being available in the active environment.
-- The MPFlash facade retries `get_mcu_info()` and `run_command()` up to three
+- The MPFlash adapter retries `get_mcu_info()` and `run_command()` up to three
 	times for compatibility. The standalone package leaves retry policy to its
 	consumer.
-- Both APIs use the pre-1.30 `resume` behavior. The MPFlash facade probes
+- Both APIs use the pre-1.30 `resume` behavior. The MPFlash adapter probes
 	with `resume=False` by default; the standalone API uses `resume=True`.
 	The mpremote 1.30 `soft_reset` API is developed separately.

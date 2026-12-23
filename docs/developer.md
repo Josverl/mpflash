@@ -210,7 +210,7 @@ Performance benchmarks live in `benchmarks/` and use [pytest-codspeed](https://c
 They run offline, against the reference database in `tests/data` and synthetic download pages, and cover:
 
 - board and firmware lookups in the database (`find_known_board`, `find_downloaded_firmware`, ...)
-- identifying a connected board from its `mpy_fw_info.py` output (`MPRemoteBoard.get_mcu_info`)
+- identifying a connected board from its `mpy_fw_info.py` output (`MPFRemoteBoard.get_mcu_info`)
 - importing the board list and `firmware.jsonl` into the database
 - parsing the micropython.org download pages (`get_firmware_list`)
 - preparing interactive version and board/variant prompts, with keyboard input and network access stubbed out

@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, Dict, Optional
 if TYPE_CHECKING:
     from mpflash.common import BootloaderMethod
     from mpflash.flash.services import FlashServices
-    from mpflash.mpremoteboard import MPRemoteBoard
+    from mpflash.remote_board import MPFRemoteBoard
 
 
 class Platform(str, Enum):
@@ -36,7 +36,7 @@ class FlashContext:
     bootloader entry, wait-for-restart and platform detection.
     """
 
-    mcu: "MPRemoteBoard"
+    mcu: "MPFRemoteBoard"
     fw_file: Path
     erase: bool = False
     bootloader: Optional["BootloaderMethod"] = None
@@ -53,7 +53,7 @@ class FlashResult:
     """
 
     success: bool
-    mcu: Optional["MPRemoteBoard"] = None
+    mcu: Optional["MPFRemoteBoard"] = None
     backend: str = ""
     message: str = ""
 

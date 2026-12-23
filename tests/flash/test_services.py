@@ -12,7 +12,7 @@ def test_detect_current_platform_variants(monkeypatch):
     import mpflash.flash.services as services
 
     fake_mpremote = SimpleNamespace(ON_WSL2=True)
-    monkeypatch.setitem(__import__("sys").modules, "mpflash.mpremoteboard", fake_mpremote)
+    monkeypatch.setitem(__import__("sys").modules, "mpremoteboard", fake_mpremote)
 
     monkeypatch.setattr(services.sys, "platform", "linux")
     assert services._detect_current_platform() == Platform.WSL2

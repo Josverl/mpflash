@@ -7,11 +7,11 @@ from mpflash.common import BootloaderMethod
 from mpflash.errors import MPFlashError
 from mpflash.flash.builtins.dfu_backend import DFUBackend, _check_dfu_devices
 from mpflash.flash.context import FlashContext
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 
 def _mcu(port="COM1"):
-    mcu = MPRemoteBoard(port)
+    mcu = MPFRemoteBoard(port)
     mcu.port = "stm32"
     mcu.board = "PYBV11"
     mcu.serialport = port

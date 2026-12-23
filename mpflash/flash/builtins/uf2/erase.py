@@ -10,8 +10,9 @@ independent, and this is the single erase mechanism for all UF2 ports.
 from __future__ import annotations
 
 from loguru import logger as log
+from mpremoteboard import HERE
 
-from mpflash.mpremoteboard import HERE, MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 ERASE_SCRIPT = HERE / "erase_bdev.py"
 
@@ -24,7 +25,7 @@ DEFAULT_TIMEOUT = 60
 ERASE_TIMEOUTS = {"psoc-edge": 600}
 
 
-def erase_filesystem(mcu: "MPRemoteBoard", *, timeout: int | None = None) -> bool:
+def erase_filesystem(mcu: "MPFRemoteBoard", *, timeout: int | None = None) -> bool:
     """Erase the filesystem over serial, leaving the board on MicroPython.
 
     The board reboots via ``machine.reset()`` with a fresh empty filesystem and
@@ -44,7 +45,7 @@ def erase_filesystem(mcu: "MPRemoteBoard", *, timeout: int | None = None) -> boo
     # running MicroPython. If the port is gone the board may already be in the
     # bootloader, where the filesystem cannot be erased over serial.
     try:
-        present = any(mcu.serialport.casefold() == port.casefold() for port in MPRemoteBoard.connected_comports())
+        present = any(mcu.serialport.casefold() == port.casefold() for port in MPFRemoteBoard.connected_comports())
     except OSError:
         present = True
     if not present:

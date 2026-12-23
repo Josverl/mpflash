@@ -19,7 +19,7 @@ from mpflash.flash.worklist import (
     create_single_board_worklist,
     create_worklist,
 )
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 
 class TestFlashTask:
@@ -27,7 +27,7 @@ class TestFlashTask:
 
     def test_flash_task_creation(self):
         """Test creating a FlashTask."""
-        board = MPRemoteBoard("COM1")
+        board = MPFRemoteBoard("COM1")
         board.board_id = "ESP32_GENERIC"
         firmware = Firmware(board_id="ESP32_GENERIC", version="1.22.0", port="esp32")
 
@@ -41,7 +41,7 @@ class TestFlashTask:
 
     def test_flash_task_without_firmware(self):
         """Test FlashTask with no firmware."""
-        board = MPRemoteBoard("COM1")
+        board = MPFRemoteBoard("COM1")
         board.board_id = "ESP32_GENERIC"
 
         task = FlashTask(board=board, firmware=None)
@@ -84,7 +84,7 @@ class TestUtilityFunctions:
 
     def test_create_flash_task(self):
         """Test _create_flash_task utility."""
-        board = MPRemoteBoard("COM1")
+        board = MPFRemoteBoard("COM1")
         firmware = Firmware(board_id="ESP32_GENERIC", version="1.22.0", port="esp32")
 
         task = _create_flash_task(board, firmware)
@@ -160,7 +160,7 @@ class TestFindFirmwareForBoard:
         """Test when no firmware is found."""
         mock_find_firmware.return_value = []
 
-        board = MPRemoteBoard("COM1")
+        board = MPFRemoteBoard("COM1")
         board.board = "ESP32_GENERIC"
         board.port = "esp32"
 
@@ -177,7 +177,7 @@ class TestFindFirmwareForBoard:
         firmware2 = Firmware(board_id="ESP32_GENERIC", version="1.22.0", port="esp32", firmware_file="fw2.bin")
         mock_find_firmware.return_value = [firmware1, firmware2]
 
-        board = MPRemoteBoard("COM1")
+        board = MPFRemoteBoard("COM1")
         board.board = "ESP32_GENERIC"
         board.port = "esp32"
 
@@ -210,7 +210,7 @@ class TestFindFirmwareForBoard:
         fw_file.write_bytes(b"x")
         monkeypatch.setattr("mpflash.flash.worklist.config._firmware_folder", tmp_path)
 
-        board = MPRemoteBoard("COM1")
+        board = MPFRemoteBoard("COM1")
         board.board = "ESP32_GENERIC"
         board.port = "esp32"
 
@@ -249,7 +249,7 @@ class TestFindFirmwareForBoard:
         bin_file.write_bytes(b"bin")
         monkeypatch.setattr("mpflash.flash.worklist.config._firmware_folder", tmp_path)
 
-        board = MPRemoteBoard("/dev/ttyUSB0")
+        board = MPFRemoteBoard("/dev/ttyUSB0")
         board.board = "ESP8266_GENERIC"
         board.port = "esp8266"
 
@@ -265,7 +265,7 @@ class TestFindFirmwareForBoard:
         firmware = Firmware(board_id="ESP32_GENERIC", version="1.22.0", port="esp32", firmware_file="fw.bin")
         mock_find_firmware.return_value = [firmware]
 
-        board = MPRemoteBoard("COM1")
+        board = MPFRemoteBoard("COM1")
         board.board = "ESP32_GENERIC"
         board.port = "esp32"
 
@@ -280,7 +280,7 @@ class TestFindFirmwareForBoard:
         firmware = Firmware(board_id="ESP32_GENERIC-SPIRAM", version="1.22.0", port="esp32", firmware_file="fw.bin")
         mock_find_firmware.return_value = [firmware]
 
-        board = MPRemoteBoard("COM1")
+        board = MPFRemoteBoard("COM1")
         board.board = "ESP32_GENERIC"
         board.variant = "SPIRAM"
         board.port = "esp32"
@@ -319,7 +319,7 @@ class TestCreateManualBoard:
         from mpflash.flash.worklist import _create_manual_board
 
         mock_find_board.side_effect = LookupError("Board not found")
-        mock_create_task.return_value = FlashTask(MPRemoteBoard("COM1"), None)
+        mock_create_task.return_value = FlashTask(MPFRemoteBoard("COM1"), None)
 
         result = _create_manual_board("COM1", "ESP32_GENERIC", "1.22.0", False)
 
@@ -337,7 +337,7 @@ class TestCreateManualBoard:
         from mpflash.flash.worklist import _create_manual_board
 
         mock_find_board.side_effect = MPFlashError("Board not found")
-        mock_create_task.return_value = FlashTask(MPRemoteBoard("COM1"), None)
+        mock_create_task.return_value = FlashTask(MPFRemoteBoard("COM1"), None)
 
         result = _create_manual_board("COM1", "ESP32_GENERIC", "1.22.0", False)
 
@@ -362,7 +362,7 @@ class TestCreateManualBoard:
         firmware = Firmware(board_id="ESP32_GENERIC", version="1.22.0", port="esp32")
         mock_find_firmware.return_value = firmware
 
-        expected_task = FlashTask(MPRemoteBoard("COM1"), firmware)
+        expected_task = FlashTask(MPFRemoteBoard("COM1"), firmware)
         mock_create_task.return_value = expected_task
 
         result = _create_manual_board("COM1", "ESP32_GENERIC", "1.22.0", False)
@@ -393,7 +393,7 @@ class TestCreateManualBoard:
         firmware = Firmware(board_id="ESP32_GENERIC", version="v1.10", port="esp32")
         mock_find_firmware.return_value = firmware
 
-        expected_task = FlashTask(MPRemoteBoard("COM9"), firmware)
+        expected_task = FlashTask(MPFRemoteBoard("COM9"), firmware)
         mock_create_task.return_value = expected_task
 
         result = _create_manual_board("COM9", "GENERIC", "v1.10", False, port="esp32")
@@ -417,8 +417,8 @@ class TestFilterConnectedBoards:
 
         mock_filtered_portinfos.side_effect = ConnectionError("Port connection failed")
 
-        board1 = MPRemoteBoard("COM1")
-        board2 = MPRemoteBoard("COM2")
+        board1 = MPFRemoteBoard("COM1")
+        board2 = MPFRemoteBoard("COM2")
         all_boards = [board1, board2]
 
         result = _filter_connected_comports(all_boards, ["COM*"], [])
@@ -435,9 +435,9 @@ class TestFilterConnectedBoards:
         port_info.device = "COM1"
         mock_filtered_portinfos.return_value = [port_info]
 
-        board1 = MPRemoteBoard("COM1")
+        board1 = MPFRemoteBoard("COM1")
         board1.serialport = "COM1"
-        board2 = MPRemoteBoard("COM2")
+        board2 = MPFRemoteBoard("COM2")
         board2.serialport = "COM2"
         all_boards = [board1, board2]
 
@@ -479,7 +479,7 @@ class TestCreateWorklistBranches:
         """Test filtered mode branch."""
         mock_create_filtered.return_value = []
 
-        boards = [MPRemoteBoard("COM1")]
+        boards = [MPFRemoteBoard("COM1")]
         result = create_worklist("1.22.0", connected_comports=boards, include_ports=["COM*"])
 
         mock_create_filtered.assert_called_once()
@@ -490,7 +490,7 @@ class TestCreateWorklistBranches:
         """Test auto mode branch."""
         mock_create_auto.return_value = []
 
-        boards = [MPRemoteBoard("COM1")]
+        boards = [MPFRemoteBoard("COM1")]
         result = create_worklist("1.22.0", connected_comports=boards)
 
         mock_create_auto.assert_called_once()
@@ -519,7 +519,7 @@ class TestCreateWorklistBranches:
             # Pass connected_comports + ignore_ports so filtered branch fires – just
             # ensure the filtered branch IS tested here, keeping coverage happy.
             _filtered.return_value = []
-            boards = [MPRemoteBoard("COM1")]
+            boards = [MPFRemoteBoard("COM1")]
             result = _cw("1.22.0", connected_comports=boards, ignore_ports=["COM2"])
             _filtered.assert_called_once()
             assert result == []
@@ -528,7 +528,7 @@ class TestCreateWorklistBranches:
     def test_create_manual_worklist_direct(self, mock_create_manual_board):
         """Test create_manual_worklist body directly (covers lines 296-304)."""
         firmware = Firmware(board_id="ESP32_GENERIC", version="1.22.0", port="esp32")
-        expected_task = FlashTask(MPRemoteBoard("COM1"), firmware)
+        expected_task = FlashTask(MPFRemoteBoard("COM1"), firmware)
         mock_create_manual_board.return_value = expected_task
 
         config = WorklistConfig.for_manual_boards("1.22.0", "ESP32_GENERIC", port="esp32")
@@ -546,7 +546,7 @@ class TestCreateWorklistBranches:
         mock_filter.return_value = []
 
         config = WorklistConfig.for_filtered_boards("1.22.0", include_ports=["COM9"])
-        boards = [MPRemoteBoard("COM1")]
+        boards = [MPFRemoteBoard("COM1")]
         result = create_filtered_worklist(boards, config)
 
         assert result == []
@@ -561,7 +561,7 @@ class TestCreateAutoWorklist:
     @patch("mpflash.flash.worklist.log")
     def test_skip_non_micropython_board(self, mock_log, mock_create_task, mock_find_firmware):
         """Test skipping non-MicroPython boards."""
-        board = MPRemoteBoard("COM1")
+        board = MPFRemoteBoard("COM1")
         board.family = "arduino"  # Not micropython
         board.port = "esp32"
         board.board = "ESP32_GENERIC"
@@ -581,7 +581,7 @@ class TestCreateAutoWorklist:
     @patch("mpflash.flash.worklist.log")
     def test_process_micropython_board(self, mock_log, mock_create_task, mock_find_firmware):
         """Test processing MicroPython board."""
-        board = MPRemoteBoard("COM1")
+        board = MPFRemoteBoard("COM1")
         board.family = "micropython"
         board.port = "esp32"
         board.board = "ESP32_GENERIC"
@@ -603,7 +603,7 @@ class TestCreateAutoWorklist:
     @patch("mpflash.flash.worklist._create_flash_task")
     def test_process_unknown_family_board(self, mock_create_task, mock_find_firmware):
         """Test processing board with unknown family."""
-        board = MPRemoteBoard("COM1")
+        board = MPFRemoteBoard("COM1")
         board.family = "unknown"
         board.port = "esp32"
         board.board = "ESP32_GENERIC"
@@ -629,7 +629,7 @@ class TestRemainingAPIFunctions:
     @patch("mpflash.flash.worklist.create_auto_worklist")
     def test_create_filtered_worklist(self, mock_create_auto, mock_filter_boards):
         """Test create_filtered_worklist function."""
-        board = MPRemoteBoard("COM1")
+        board = MPFRemoteBoard("COM1")
         all_boards = [board]
         filtered_boards = [board]
         mock_filter_boards.return_value = filtered_boards
@@ -648,7 +648,7 @@ class TestRemainingAPIFunctions:
     def test_create_single_board_worklist(self, mock_create_auto):
         """Test create_single_board_worklist function."""
         # Mock the auto worklist creation
-        expected_task = FlashTask(MPRemoteBoard("COM1"), None)
+        expected_task = FlashTask(MPFRemoteBoard("COM1"), None)
         mock_create_auto.return_value = [expected_task]
 
         config = WorklistConfig.for_auto_detection("1.22.0")

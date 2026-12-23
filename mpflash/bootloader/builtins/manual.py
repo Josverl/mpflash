@@ -11,7 +11,7 @@ from rich.theme import Theme
 
 from mpflash.bootloader.base import BootloaderActivator
 from mpflash.bootloader.registry import register
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 
 class MCUHighlighter(RegexHighlighter):
@@ -54,7 +54,7 @@ mcu_theme = Theme(
 )
 
 
-def enter_bootloader_manual(mcu: MPRemoteBoard, timeout: int = 10):
+def enter_bootloader_manual(mcu: MPFRemoteBoard, timeout: int = 10):
     message: str
     if mcu.port == "rp2":
         message = f"""\
@@ -108,7 +108,7 @@ class ManualActivator(BootloaderActivator):
 
     name = "manual"
 
-    def activate(self, mcu: MPRemoteBoard, *, timeout: int = 10) -> bool:
+    def activate(self, mcu: MPFRemoteBoard, *, timeout: int = 10) -> bool:
         return enter_bootloader_manual(mcu, timeout=timeout)
 
 

@@ -4,12 +4,12 @@ from unittest import mock
 import pytest
 
 from mpflash.flash.builtins.uf2 import copy_firmware_to_uf2, flash_uf2
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 
 @pytest.fixture
 def mock_mcu():
-    mcu = mock.Mock(spec=MPRemoteBoard)
+    mcu = mock.Mock(spec=MPFRemoteBoard)
     mcu.port = "rp2"
     mcu.board = "test_board"
     mcu.serialport = "COM3"

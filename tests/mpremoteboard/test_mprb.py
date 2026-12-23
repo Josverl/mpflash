@@ -4,12 +4,13 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+from mpremoteboard import OK
+from mpremoteboard.runner import run
 from pytest_mock import MockerFixture
 from serial.tools.list_ports_common import ListPortInfo
 
 from mpflash.logger import log
-from mpflash.mpremoteboard import OK, MPRemoteBoard
-from mpflash.mpremoteboard.runner import run
+from mpflash.remote_board import MPFRemoteBoard
 
 HERE = Path(__file__).parent.resolve()
 
@@ -18,7 +19,7 @@ pytestmark = [pytest.mark.mpflash]
 
 def test_mpremoteboard_new():
     # Make sure that the prompt is not called when interactive is False
-    mprb = MPRemoteBoard()
+    mprb = MPFRemoteBoard()
     assert mprb
     assert mprb.serialport == ""
     assert mprb.family == "unknown"
@@ -36,11 +37,11 @@ def test_mpremoteboard_retains_pyserial_usb_descriptors(serialport: str, mocker:
         description="Black Magic Probe GDB Server (COM40)",
     )
     mocker.patch(
-        "mpflash.mpremoteboard.serial.tools.list_ports.grep",
+        "mpremoteboard.serial.tools.list_ports.grep",
         return_value=[port],
     )
 
-    mprb = MPRemoteBoard(serialport)
+    mprb = MPFRemoteBoard(serialport)
 
     assert mprb.vid == 0x1D50
     assert mprb.pid == 0x6196
@@ -62,11 +63,11 @@ def test_mpremoteboard_reads_usb_serial_number_of_posix_device(mocker: MockerFix
         serial_number="1D160D98012D2400",
     )
     grep = mocker.patch(
-        "mpflash.mpremoteboard.serial.tools.list_ports.grep",
+        "mpremoteboard.serial.tools.list_ports.grep",
         return_value=[port],
     )
 
-    mprb = MPRemoteBoard("/dev/ttyACM0")
+    mprb = MPFRemoteBoard("/dev/ttyACM0")
 
     grep.assert_called_once_with("/dev/ttyACM0")
     assert (mprb.vid, mprb.pid) == (0x04B4, 0xF155)
@@ -84,7 +85,7 @@ def test_mpremoteboard_matches_exact_serial_device(mocker: MockerFixture, select
     unrelated.vid, unrelated.pid, unrelated.serial_number = 0x04B4, 0xF155, "OTHER"
     mocker.patch("serial.tools.list_ports.comports", return_value=[target, unrelated])
 
-    board = MPRemoteBoard(selected)
+    board = MPFRemoteBoard(selected)
 
     assert board.usb_serial_number == "TARGET"
     assert (board.vid, board.pid) == (0x04B4, 0xF155)
@@ -95,16 +96,16 @@ def test_mpremoteboard_does_not_use_a_similar_serial_device(mocker: MockerFixtur
     other.vid, other.pid, other.serial_number = 0x04B4, 0xF155, "OTHER"
     mocker.patch("serial.tools.list_ports.comports", return_value=[other])
 
-    board = MPRemoteBoard("COM8")
+    board = MPFRemoteBoard("COM8")
 
     assert board.usb_serial_number == ""
     assert (board.vid, board.pid) == (0, 0)
 
 
 def test_mpremoteboard_skips_usb_lookup_for_volume_directory(mocker: MockerFixture, tmp_path: Path):
-    grep = mocker.patch("mpflash.mpremoteboard.serial.tools.list_ports.grep")
+    grep = mocker.patch("mpremoteboard.serial.tools.list_ports.grep")
 
-    mprb = MPRemoteBoard(str(tmp_path))
+    mprb = MPFRemoteBoard(str(tmp_path))
 
     grep.assert_not_called()
     assert (mprb.vid, mprb.pid) == (0, 0)
@@ -122,10 +123,10 @@ def test_mpremoteboard_skips_usb_lookup_for_volume_directory(mocker: MockerFixtu
 )
 def test_mpremoteboard_list(expected, comports, mocker: MockerFixture):
     # Make sure that the prompt is not called when interactive is False
-    mprb = MPRemoteBoard()
+    mprb = MPFRemoteBoard()
     # mock serial.tools.list_ports.comports()
     mocker.patch(
-        "mpflash.mpremoteboard.serial.tools.list_ports.comports",
+        "mpremoteboard.serial.tools.list_ports.comports",
         return_value=comports,
     )
     assert mprb.connected_comports() == expected
@@ -149,9 +150,9 @@ def test_mpremoteboard_list(expected, comports, mocker: MockerFixture):
 def test_mpremoteboard_run(port, command, mocker: MockerFixture):
     # port = "COM20"
 
-    m_run = mocker.patch("mpflash.mpremoteboard.run", return_value=(OK, ["output", "more output"]))
+    m_run = mocker.patch("mpremoteboard.run", return_value=(OK, ["output", "more output"]))
 
-    mprb = MPRemoteBoard(port)
+    mprb = MPFRemoteBoard(port)
     assert not mprb.connected
     command = ["run", "mpy_fw_info.py"]
     mprb.run_command(command)  # type: ignore
@@ -178,9 +179,9 @@ def test_mpremoteboard_run(port, command, mocker: MockerFixture):
 @pytest.mark.parametrize("resume", [None, True])
 def test_mpremoteboard_run_resume_default(resume, mocker: MockerFixture):
     """A fresh (unconnected) board should use `resume` by default to avoid a soft-reset."""
-    m_run = mocker.patch("mpflash.mpremoteboard.run", return_value=(OK, ["output"]))
+    m_run = mocker.patch("mpremoteboard.run", return_value=(OK, ["output"]))
 
-    mprb = MPRemoteBoard("COM20")
+    mprb = MPFRemoteBoard("COM20")
     assert not mprb.connected
     mprb.run_command(["exec", "import createstubs_db"], resume=resume)
     assert "resume" in m_run.mock_calls[0].args[0]
@@ -188,23 +189,23 @@ def test_mpremoteboard_run_resume_default(resume, mocker: MockerFixture):
 
 def test_mpremoteboard_run_resume_false(mocker: MockerFixture):
     """An explicit resume=False must suppress `resume` so the board is soft-reset."""
-    m_run = mocker.patch("mpflash.mpremoteboard.run", return_value=(OK, ["output"]))
+    m_run = mocker.patch("mpremoteboard.run", return_value=(OK, ["output"]))
 
-    mprb = MPRemoteBoard("COM20")
+    mprb = MPFRemoteBoard("COM20")
     mprb.run_command(["run", "mpy_fw_info.py"], resume=False)
     assert "resume" not in m_run.mock_calls[0].args[0]
 
 
 def test_mpremoteboard_timeout_returns_error_without_retry(mocker: MockerFixture):
-    m_run = mocker.patch("mpflash.mpremoteboard.run", side_effect=TimeoutError("timed out"))
-    mprb = MPRemoteBoard("COM20")
+    m_run = mocker.patch("mpremoteboard.run", side_effect=TimeoutError("timed out"))
+    mprb = MPFRemoteBoard("COM20")
 
     assert mprb.run_command(["exec", "pass"]) == (-1, [])
     assert m_run.call_count == 1
 
 
 def test_mpremoteboard_forwards_mpremoteboard_logs(mocker: MockerFixture):
-    log_method = mocker.patch("mpflash.mpremoteboard.log.log")
+    log_method = mocker.patch("mpflash.remote_board.log.log")
 
     logging.getLogger("mpremoteboard.runner").warning("board warning")
 
@@ -224,10 +225,10 @@ def test_mpremoteboard_disconnect(port, mocker: MockerFixture):
     # sourcery skip: remove-redundant-if
     # port = "COM20"
 
-    m_run = mocker.patch("mpflash.mpremoteboard.run", return_value=(OK, ["output", "more output"]))
-    m_log_error = mocker.patch("mpflash.mpremoteboard.log.error")
+    m_run = mocker.patch("mpremoteboard.run", return_value=(OK, ["output", "more output"]))
+    m_log_error = mocker.patch("mpflash.remote_board.log.error")
 
-    mprb = MPRemoteBoard(port)
+    mprb = MPFRemoteBoard(port)
     mprb.connected = True
     result = mprb.disconnect()
     assert not mprb.connected
@@ -261,9 +262,9 @@ def test_mpremoteboard_info(mocker: MockerFixture, session_fx):
         "{'port': 'esp32', 'build': '236', 'arch': 'xtensawin', 'family': 'micropython', 'board': 'Generic ESP32 module with ESP32','_build': '', 'cpu': 'ESP32', 'version': '1.23.0-preview', 'mpy': 'v6.2', 'ver': 'v1.23.0-preview-236'}"
     ]
 
-    m_run = mocker.patch("mpflash.mpremoteboard.run", return_value=(0, output))
+    m_run = mocker.patch("mpremoteboard.run", return_value=(0, output))
 
-    mprb = MPRemoteBoard("COM20")
+    mprb = MPFRemoteBoard("COM20")
     mprb.get_mcu_info()  # type: ignore
 
     assert m_run.called
@@ -282,7 +283,7 @@ def test_mpremoteboard_info(mocker: MockerFixture, session_fx):
 
 
 def test_mpremoteboard_info_uses_overridden_run_command(mocker: MockerFixture):
-    board = MPRemoteBoard("/dev/ttyBENCH0")
+    board = MPFRemoteBoard("/dev/ttyBENCH0")
     info = (
         "{'family': 'micropython', 'version': '1.24.1', 'build': '', 'port': 'esp32', "
         "'board': 'ESP32', 'board_id': 'ESP32_GENERIC-SPIRAM', 'cpu': 'ESP32', "
@@ -301,7 +302,7 @@ def test_mpremoteboard_info_uses_overridden_run_command(mocker: MockerFixture):
 
 
 def test_mpremoteboard_info_once_bypasses_run_command(mocker: MockerFixture):
-    board = MPRemoteBoard("/dev/ttyBENCH0")
+    board = MPFRemoteBoard("/dev/ttyBENCH0")
     info = (
         "{'family': 'micropython', 'version': '1.24.1', 'build': '', 'port': 'esp32', "
         "'board': 'ESP32', 'board_id': 'ESP32_GENERIC', 'cpu': 'ESP32', "
@@ -325,14 +326,14 @@ def test_mpremoteboard_info_resolves_reported_port(mocker: MockerFixture, sessio
         "'board_id': 'SEEED_XIAO_NRF52', 'cpu': 'NRF52840', 'version': "
         "'1.28.0', 'mpy': 'v6.3', 'description': 'XIAO nRF52840 Sense'}"
     ]
-    mocker.patch("mpflash.mpremoteboard.run", return_value=(0, output))
-    mocker.patch.object(MPRemoteBoard, "get_board_info_toml")
+    mocker.patch("mpremoteboard.run", return_value=(0, output))
+    mocker.patch.object(MPFRemoteBoard, "get_board_info_toml")
     mocker.patch(
-        "mpflash.mpremoteboard.best_matching_port",
+        "mpflash.remote_board.best_matching_port",
         return_value="nrf",
     )
 
-    mprb = MPRemoteBoard("COM8")
+    mprb = MPFRemoteBoard("COM8")
     mprb.get_mcu_info()
 
     assert mprb.port == "nrf"
@@ -358,11 +359,11 @@ def test_mpremoteboard_info_with_warning_prefix(mocker: MockerFixture, session_f
         info_dict + "\n",
     ]
 
-    mocker.patch("mpflash.mpremoteboard.run", return_value=(0, output))
+    mocker.patch("mpremoteboard.run", return_value=(0, output))
     # get_board_info_toml is a separate method; stub it out
-    mocker.patch.object(MPRemoteBoard, "get_board_info_toml")
+    mocker.patch.object(MPFRemoteBoard, "get_board_info_toml")
 
-    mprb = MPRemoteBoard("COM15")
+    mprb = MPFRemoteBoard("COM15")
     mprb.get_mcu_info()
 
     # Core fields that were previously empty must now be populated
@@ -397,10 +398,10 @@ def test_mpremoteboard_info_unknown_board_id(mocker: MockerFixture, session_mem)
         info_dict + "\n",
     ]
 
-    mocker.patch("mpflash.mpremoteboard.run", return_value=(0, output))
-    mocker.patch.object(MPRemoteBoard, "get_board_info_toml")
+    mocker.patch("mpremoteboard.run", return_value=(0, output))
+    mocker.patch.object(MPFRemoteBoard, "get_board_info_toml")
 
-    mprb = MPRemoteBoard("COM15")
+    mprb = MPFRemoteBoard("COM15")
     mprb.get_mcu_info()
 
     # Should not raise; all readable fields must be populated
@@ -431,14 +432,14 @@ def test_mpremoteboard_info_board_id_from_toml(mocker: MockerFixture, session_me
         info_dict + "\n",
     ]
 
-    mocker.patch("mpflash.mpremoteboard.run", return_value=(0, output))
+    mocker.patch("mpremoteboard.run", return_value=(0, output))
 
     def _set_toml(self, timeout=1):
         self.toml = {"mpflash": {"board_id": "MY_CUSTOM_C6"}}
 
-    mocker.patch.object(MPRemoteBoard, "get_board_info_toml", _set_toml)
+    mocker.patch.object(MPFRemoteBoard, "get_board_info_toml", _set_toml)
 
-    mprb = MPRemoteBoard("COM15")
+    mprb = MPFRemoteBoard("COM15")
     mprb.get_mcu_info()
 
     assert mprb.board_id == "MY_CUSTOM_C6"
@@ -451,9 +452,9 @@ def test_mpremoteboard_info_requires_payload(mocker: MockerFixture):
     This prevents false-positive reconnect detection during reboot windows
     where mpremote can return rc=0/1 without a parsable payload.
     """
-    mocker.patch("mpflash.mpremoteboard.run", return_value=(0, []))
+    mocker.patch("mpremoteboard.run", return_value=(0, []))
 
-    mprb = MPRemoteBoard("COM15")
+    mprb = MPFRemoteBoard("COM15")
 
     with pytest.raises(ConnectionError):
         mprb.get_mcu_info_once()
@@ -462,7 +463,7 @@ def test_mpremoteboard_info_requires_payload(mocker: MockerFixture):
 
 
 def test_refresh_serialport_follows_usb_serial_number(mocker: MockerFixture):
-    board = MPRemoteBoard("/dev/ttyACM0")
+    board = MPFRemoteBoard("/dev/ttyACM0")
     board.serial_number = "TARGET"
     target = ListPortInfo("/dev/ttyACM2")
     target.serial_number = "TARGET"
@@ -475,7 +476,7 @@ def test_refresh_serialport_follows_usb_serial_number(mocker: MockerFixture):
 
 
 def test_refresh_serialport_refuses_ambiguous_vid_pid(mocker: MockerFixture):
-    board = MPRemoteBoard("/dev/ttyACM0")
+    board = MPFRemoteBoard("/dev/ttyACM0")
     board.vid, board.pid = 0x2E8A, 0x1002
     ports = [ListPortInfo("/dev/ttyACM1"), ListPortInfo("/dev/ttyACM2")]
     for port in ports:
@@ -487,14 +488,14 @@ def test_refresh_serialport_refuses_ambiguous_vid_pid(mocker: MockerFixture):
 
 
 def test_wait_for_restart_uses_quiet_probe(mocker: MockerFixture):
-    mprb = MPRemoteBoard("COM15")
+    mprb = MPFRemoteBoard("COM15")
     m_get = mocker.patch.object(
-        MPRemoteBoard,
+        MPFRemoteBoard,
         "get_mcu_info_once",
         autospec=True,
         side_effect=[ConnectionError("not ready"), None],
     )
-    mocker.patch("mpflash.mpremoteboard.time.sleep")
+    mocker.patch("mpremoteboard.time.sleep")
 
     restarted = mprb.wait_for_restart(timeout=3)
 
@@ -509,14 +510,14 @@ def test_wait_for_restart_uses_quiet_probe(mocker: MockerFixture):
 def test_wait_for_restart_does_not_multiply_get_info_retries(
     mocker: MockerFixture,
 ):
-    mprb = MPRemoteBoard("COM15")
+    mprb = MPFRemoteBoard("COM15")
     get_mcu_info = mocker.patch.object(
-        MPRemoteBoard,
+        MPFRemoteBoard,
         "get_mcu_info_once",
         autospec=True,
         side_effect=ConnectionError("not ready"),
     )
-    mocker.patch("mpflash.mpremoteboard.time.sleep")
+    mocker.patch("mpremoteboard.time.sleep")
 
     restarted = mprb.wait_for_restart(timeout=3)
 
@@ -527,17 +528,17 @@ def test_wait_for_restart_does_not_multiply_get_info_retries(
 def test_wait_for_restart_reattaches_with_usbipd_on_wsl2(mocker: MockerFixture, monkeypatch):
     from mpflash.config import config
 
-    mprb = MPRemoteBoard("/dev/ttyACM0")
+    mprb = MPFRemoteBoard("/dev/ttyACM0")
     mprb.vid = 0x2E8A
     mprb.pid = 0x1002
     mprb.serial_number = "E46024C7434C552A"
-    monkeypatch.setattr("mpflash.mpremoteboard.ON_WSL2", True)
+    monkeypatch.setattr("mpremoteboard.ON_WSL2", True)
     monkeypatch.setattr(config, "usbipd", True)
     mocker.patch.object(mprb, "_refresh_serialport", return_value=False)
-    mocker.patch("mpflash.mpremoteboard.time.sleep")
-    mocker.patch("mpflash.mpremoteboard.usbipd.find_usbipd", return_value="usbipd.exe")
-    reattach = mocker.patch("mpflash.mpremoteboard.usbipd.reattach_usbipd_device", return_value=True)
-    mocker.patch.object(MPRemoteBoard, "get_mcu_info_once", autospec=True)
+    mocker.patch("mpremoteboard.time.sleep")
+    mocker.patch("mpremoteboard.usbipd.find_usbipd", return_value="usbipd.exe")
+    reattach = mocker.patch("mpremoteboard.usbipd.reattach_usbipd_device", return_value=True)
+    mocker.patch.object(MPFRemoteBoard, "get_mcu_info_once", autospec=True)
 
     assert mprb.wait_for_restart(timeout=1) is True
     reattach.assert_called_once_with(
@@ -551,19 +552,19 @@ def test_wait_for_restart_reattaches_with_usbipd_on_wsl2(mocker: MockerFixture, 
 def test_wait_for_restart_respects_no_usbipd(mocker: MockerFixture, monkeypatch):
     from mpflash.config import config
 
-    mprb = MPRemoteBoard("/dev/ttyACM0")
-    monkeypatch.setattr("mpflash.mpremoteboard.ON_WSL2", True)
+    mprb = MPFRemoteBoard("/dev/ttyACM0")
+    monkeypatch.setattr("mpremoteboard.ON_WSL2", True)
     monkeypatch.setattr(config, "usbipd", False)
-    find_usbipd = mocker.patch("mpflash.mpremoteboard.usbipd.find_usbipd")
-    mocker.patch("mpflash.mpremoteboard.time.sleep")
-    mocker.patch.object(MPRemoteBoard, "get_mcu_info_once", autospec=True)
+    find_usbipd = mocker.patch("mpremoteboard.usbipd.find_usbipd")
+    mocker.patch("mpremoteboard.time.sleep")
+    mocker.patch.object(MPFRemoteBoard, "get_mcu_info_once", autospec=True)
 
     assert mprb.wait_for_restart(timeout=1) is True
     find_usbipd.assert_not_called()
 
 
 def test_get_board_info_toml_missing_file_preserves_connected(mocker: MockerFixture):
-    mprb = MPRemoteBoard("COM15")
+    mprb = MPFRemoteBoard("COM15")
     mprb.connected = True
 
     m_run = mocker.patch.object(mprb, "run_command_once", return_value=(1, []))
@@ -576,7 +577,7 @@ def test_get_board_info_toml_missing_file_preserves_connected(mocker: MockerFixt
 
 
 def test_mpy_fw_info_keeps_description(monkeypatch):
-    from mpflash.mpremoteboard import mpy_fw_info as mpy_info
+    from mpremoteboard import mpy_fw_info as mpy_info
 
     class FakeImplementation:
         def __init__(self):
@@ -648,11 +649,11 @@ def test_probe_toml_dispatch(mocker: MockerFixture, method: str, public_calls: i
         "{'family': 'micropython', 'version': '1.27.0', 'build': '', 'port': 'rp2', 'cpu': 'RP2040', "
         "'arch': 'armv6m', 'mpy': 'v6.3', 'board': 'RPI_PICO', 'board_id': 'RPI_PICO'}"
     )
-    mocker.patch("mpflash.mpremoteboard.run", return_value=(0, [info]))
-    public = mocker.patch.object(MPRemoteBoard, "get_board_info_toml")
-    once = mocker.patch.object(MPRemoteBoard, "get_board_info_toml_once")
+    mocker.patch("mpremoteboard.run", return_value=(0, [info]))
+    public = mocker.patch.object(MPFRemoteBoard, "get_board_info_toml")
+    once = mocker.patch.object(MPFRemoteBoard, "get_board_info_toml_once")
 
-    getattr(MPRemoteBoard("COM15"), method)()
+    getattr(MPFRemoteBoard("COM15"), method)()
 
     assert (public.call_count, once.call_count) == (public_calls, once_calls)
 

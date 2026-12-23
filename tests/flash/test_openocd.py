@@ -427,7 +427,7 @@ def fake_psoc6_targets(monkeypatch):
     "port, board_id, expected",
     [
         ("psoc-edge", "KIT_PSE84_AI", "pse84xgxs2.cfg"),
-        ("psoc-edge", "KIT_PSE84_AI-", "pse84xgxs2.cfg"),  # empty variant, as MPRemoteBoard builds it
+        ("psoc-edge", "KIT_PSE84_AI-", "pse84xgxs2.cfg"),  # empty variant, as MPFRemoteBoard builds it
         ("psoc-edge", "KIT_PSE84_AI-SOMEVARIANT", "pse84xgxs2.cfg"),
         ("psoc-edge", "KIT_PSE84_AI_OTHER", None),
         ("psoc-edge", "OTHER", None),
@@ -526,10 +526,10 @@ def test_flash_without_erase_passes_erase_false(mocker, package_zip):
 @pytest.mark.parametrize("port, expected", [("psoc-edge", 600), ("rp2", 60)])
 def test_erase_timeout_is_per_port(mocker, port, expected):
     from mpflash.flash.builtins.uf2 import erase
-    from mpflash.mpremoteboard import MPRemoteBoard
+    from mpflash.remote_board import MPFRemoteBoard
 
     mcu = _mcu(port=port)
-    mocker.patch.object(MPRemoteBoard, "connected_comports", return_value=[mcu.serialport])
+    mocker.patch.object(MPFRemoteBoard, "connected_comports", return_value=[mcu.serialport])
     run = mocker.patch.object(mcu, "run_command", create=True, return_value=(0, []))
     mcu.wait_for_restart = mocker.Mock(return_value=True)
 
@@ -539,10 +539,10 @@ def test_erase_timeout_is_per_port(mocker, port, expected):
 
 def test_erase_timeout_can_be_overridden(mocker):
     from mpflash.flash.builtins.uf2 import erase
-    from mpflash.mpremoteboard import MPRemoteBoard
+    from mpflash.remote_board import MPFRemoteBoard
 
     mcu = _mcu()
-    mocker.patch.object(MPRemoteBoard, "connected_comports", return_value=[mcu.serialport])
+    mocker.patch.object(MPFRemoteBoard, "connected_comports", return_value=[mcu.serialport])
     run = mocker.patch.object(mcu, "run_command", create=True, return_value=(0, []))
     mcu.wait_for_restart = mocker.Mock(return_value=True)
 

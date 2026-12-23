@@ -10,7 +10,7 @@ from mpflash.flash.format_fs import (
     FORMAT_SCRIPT,
     format_filesystem,
 )
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 pytestmark = pytest.mark.mpflash
 
@@ -181,7 +181,7 @@ def test_main_releases_mounted_fs_before_mkfs():
 
 
 def _fakeboard(port="rp2", serialport="COM42"):
-    board = MPRemoteBoard(serialport)
+    board = MPFRemoteBoard(serialport)
     board.connected = True
     board.port = port
     board.board_id = "RPI_PICO"

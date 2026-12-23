@@ -20,7 +20,7 @@ from .common import DownloadParams, FlashParams, ParamType
 from .config import config
 from .mpboard_id import known_board_variants_dict, known_ports, known_stored_boards
 from .mpboard_id.known import known_versions
-from .mpremoteboard import MPRemoteBoard
+from mpremoteboard import MPRemoteBoard
 from .versions import clean_version, micropython_versions
 
 if TYPE_CHECKING:

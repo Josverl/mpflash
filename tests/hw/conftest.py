@@ -135,12 +135,12 @@ def hw_pyocd_firmware() -> Path:
 
 @pytest.fixture
 def hw_board(request):
-    """Construct an :class:`MPRemoteBoard` for the port fixture in this test.
+    """Construct an :class:`MPFRemoteBoard` for the port fixture in this test.
 
     The actual port fixture is selected via ``request.getfixturevalue`` from
     the marker name, so individual tests do not need to wire it up.
     """
-    from mpflash.mpremoteboard import MPRemoteBoard
+    from mpflash.remote_board import MPFRemoteBoard
 
     marker_to_fixture = {
         "hw_uf2": "hw_uf2_port",
@@ -151,7 +151,7 @@ def hw_board(request):
     for mark_name, fixture_name in marker_to_fixture.items():
         if request.node.get_closest_marker(mark_name):
             port = request.getfixturevalue(fixture_name)
-            mcu = MPRemoteBoard(port, update=False)
+            mcu = MPFRemoteBoard(port, update=False)
             try:
                 mcu.get_mcu_info()
             except Exception:

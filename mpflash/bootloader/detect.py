@@ -12,13 +12,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Optional
 
 from mpflash.logger import log
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 if TYPE_CHECKING:
     from mpflash.flash.base import FlashBackend
 
 
-def in_bootloader(mcu: MPRemoteBoard, *, backend: Optional["FlashBackend"] = None) -> bool:
+def in_bootloader(mcu: MPFRemoteBoard, *, backend: Optional["FlashBackend"] = None) -> bool:
     """Return ``True`` when ``mcu`` is in a state the backend can flash.
 
     If ``backend`` is omitted, the flash registry is consulted for a backend

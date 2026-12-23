@@ -41,7 +41,7 @@ from mpflash.downloaded import find_downloaded_firmware
 from mpflash.errors import MPFlashError
 from mpflash.list import show_mcus
 from mpflash.mpboard_id import find_known_board
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 # #########################################################################################################
 
@@ -50,7 +50,7 @@ from mpflash.mpremoteboard import MPRemoteBoard
 class FlashTask:
     """Represents a single board-firmware flashing task."""
 
-    board: MPRemoteBoard
+    board: MPFRemoteBoard
     firmware: Optional[Firmware]
 
     @property
@@ -112,7 +112,7 @@ FlashTaskList: TypeAlias = List[FlashTask]
 # #########################################################################################################
 
 
-def _create_flash_task(board: MPRemoteBoard, firmware: Optional[Firmware]) -> FlashTask:
+def _create_flash_task(board: MPFRemoteBoard, firmware: Optional[Firmware]) -> FlashTask:
     """Create a FlashTask from board and firmware."""
     return FlashTask(board=board, firmware=firmware)
 
@@ -151,7 +151,7 @@ def _is_port_compatible_firmware(port: str, firmware_file: str) -> bool:
     return ext in preferred_ext[port]
 
 
-def _find_firmware_for_board(board: MPRemoteBoard, version: str, custom: bool = False) -> Optional[Firmware]:
+def _find_firmware_for_board(board: MPFRemoteBoard, version: str, custom: bool = False) -> Optional[Firmware]:
     """Find appropriate firmware for a board."""
     board_id = f"{board.board}-{board.variant}" if board.variant else board.board
     firmwares = find_downloaded_firmware(board_id=board_id, version=version, port=board.port, custom=custom)
@@ -189,7 +189,7 @@ def _create_manual_board(serial_port: str, board_id: str, version: str, custom: 
     """Create a FlashTask for manually specified board parameters."""
     log.debug(f"Creating manual board task: {serial_port} {board_id} {version}")
 
-    board = MPRemoteBoard(serial_port)
+    board = MPFRemoteBoard(serial_port)
     board.board = board_id
 
     # Look up board information, preferring the user-specified port
@@ -214,10 +214,10 @@ def _create_manual_board(serial_port: str, board_id: str, version: str, custom: 
 
 
 def _filter_connected_comports(
-    all_boards: List[MPRemoteBoard],
+    all_boards: List[MPFRemoteBoard],
     include: List[str],
     ignore: List[str],
-) -> List[MPRemoteBoard]:
+) -> List[MPFRemoteBoard]:
     """Filter connected boards based on include/ignore patterns."""
     try:
         allowed_ports = [
@@ -244,7 +244,7 @@ def _filter_connected_comports(
 def create_worklist(
     version: str,
     *,
-    connected_comports: Optional[List[MPRemoteBoard]] = None,
+    connected_comports: Optional[List[MPFRemoteBoard]] = None,
     serial_ports: Optional[List[str]] = None,
     board_id: Optional[str] = None,
     include_ports: Optional[List[str]] = None,
@@ -315,7 +315,7 @@ def create_worklist(
 
 
 def create_auto_worklist(
-    connected_comports: List[MPRemoteBoard],
+    connected_comports: List[MPFRemoteBoard],
     config: WorklistConfig,
 ) -> FlashTaskList:
     """Create a worklist by automatically detecting firmware for connected boards.
@@ -373,7 +373,7 @@ def create_manual_worklist(
 
 
 def create_filtered_worklist(
-    all_boards: List[MPRemoteBoard],
+    all_boards: List[MPFRemoteBoard],
     config: WorklistConfig,
 ) -> FlashTaskList:
     """Create a worklist for filtered connected boards.
@@ -413,7 +413,7 @@ def create_single_board_worklist(
     log.debug(f"Creating single board worklist: {serial_port} version: {config.version}")
     log.trace(f"Auto updating {serial_port} to {config.version}")
 
-    connected_comports = [MPRemoteBoard(serial_port)]
+    connected_comports = [MPFRemoteBoard(serial_port)]
     tasks = create_auto_worklist(connected_comports, config)
     show_mcus(connected_comports)
     return tasks
