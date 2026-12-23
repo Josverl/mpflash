@@ -9,7 +9,7 @@ always return True.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 from mpflash.logger import log
 from mpflash.remote_board import MPFRemoteBoard
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from mpflash.flash.base import FlashBackend
 
 
-def in_bootloader(mcu: MPFRemoteBoard, *, backend: Optional["FlashBackend"] = None) -> bool:
+def in_bootloader(mcu: MPFRemoteBoard, *, backend: FlashBackend | None = None) -> bool:
     """Return ``True`` when ``mcu`` is in a state the backend can flash.
 
     If ``backend`` is omitted, the flash registry is consulted for a backend
@@ -39,7 +39,7 @@ def in_bootloader(mcu: MPFRemoteBoard, *, backend: Optional["FlashBackend"] = No
     return bool(backend.is_board_ready(mcu))
 
 
-def backend_for_port(port: str) -> Optional["FlashBackend"]:
+def backend_for_port(port: str) -> FlashBackend | None:
     """Best-effort lookup of a flash backend that handles ``port``.
 
     Used by callers that need a backend's bootloader preferences or

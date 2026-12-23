@@ -13,8 +13,6 @@ Regression test for the bug where:
 
 from unittest.mock import patch
 
-import pytest
-
 from mpflash.ask_input import ask_missing_params
 from mpflash.common import BootloaderMethod, FlashParams
 

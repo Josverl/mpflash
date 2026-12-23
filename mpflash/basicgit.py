@@ -6,7 +6,6 @@ Some of the functions are based on the PyGithub module
 
 import subprocess
 from pathlib import Path
-from typing import List, Optional, Union
 
 import cachetools.func
 from loguru import logger as log
@@ -15,8 +14,8 @@ from mpflash.config import config
 
 
 def _run_local_git(
-    cmd: List[str],
-    repo: Optional[Union[Path, str]] = None,
+    cmd: list[str],
+    repo: Path | str | None = None,
     expect_stderr=False,
     capture_output=True,
     echo_output=True,
@@ -41,7 +40,7 @@ def _run_local_git(
     except subprocess.CalledProcessError as e:  # pragma: no cover
         # add some logging for github actions
         log.info(f"Command: {cmd}")
-        log.error(f"{str(e)} : {e.returncode}\n{e.stdout}\n{e.stderr}")
+        log.error(f"{e!s} : {e.returncode}\n{e.stdout}\n{e.stderr}")
         return None
     if result.stderr and result.stderr != b"":
         stderr = result.stderr
@@ -61,7 +60,7 @@ def _run_local_git(
     return result
 
 
-def clone(remote_repo: str, path: Path, shallow: bool = False, tag: Optional[str] = None) -> bool:
+def clone(remote_repo: str, path: Path, shallow: bool = False, tag: str | None = None) -> bool:
     """git clone [--depth 1] [--branch <tag_name>] <remote> <directory>"""
     cmd = ["git", "clone"]
     if shallow:
@@ -75,7 +74,7 @@ def clone(remote_repo: str, path: Path, shallow: bool = False, tag: Optional[str
         return False
 
 
-def get_local_tag(repo: Optional[Union[str, Path]] = None, abbreviate: bool = True) -> Union[str, None]:
+def get_local_tag(repo: str | Path | None = None, abbreviate: bool = True) -> str | None:
     """
     get the most recent git version tag of a local repo
     repo Path should be in the form of : repo = "./repo/micropython"
@@ -102,14 +101,13 @@ def get_local_tag(repo: Optional[Union[str, Path]] = None, abbreviate: bool = Tr
     # A dirty working tree (e.g. modified git submodules) is a working-tree state
     # marker added by `git describe --dirty`, not part of the version. Drop it so a
     # checkout that is exactly on a tag is not misread as a dev/preview build.
-    if tag.endswith("-dirty"):
-        tag = tag[: -len("-dirty")]
+    tag = tag.removesuffix("-dirty")
     if "-preview" in tag:
         tag = tag.split("-preview")[0] + "-preview"
     return tag
 
 
-def get_local_tags(repo: Optional[Path] = None, minver: Optional[str] = None) -> List[str]:
+def get_local_tags(repo: Path | None = None, minver: str | None = None) -> list[str]:
     """
     get list of all tags of a local repo
     """
@@ -129,7 +127,7 @@ def get_local_tags(repo: Optional[Path] = None, minver: Optional[str] = None) ->
     return sorted(tags)
 
 
-def get_current_branch(repo: Optional[Union[Path, str]] = None) -> Optional[str]:
+def get_current_branch(repo: Path | str | None = None) -> str | None:
     """
     Get the current branch name of a local repository.
 
@@ -149,7 +147,7 @@ def get_current_branch(repo: Optional[Union[Path, str]] = None) -> Optional[str]
 
 
 @cachetools.func.ttl_cache(maxsize=16, ttl=60)  # 60 seconds
-def get_tags(repo: str, minver: Optional[str] = None) -> List[str]:
+def get_tags(repo: str, minver: str | None = None) -> list[str]:
     """
     Get list of tag of a repote github repo.
     only the last -preview tag is kept
@@ -179,7 +177,7 @@ def get_tags(repo: str, minver: Optional[str] = None) -> List[str]:
     return tags
 
 
-def checkout_tag(tag: str, repo: Optional[Union[str, Path]] = None) -> bool:
+def checkout_tag(tag: str, repo: str | Path | None = None) -> bool:
     """
     checkout a specific git tag
     """
@@ -194,7 +192,7 @@ def checkout_tag(tag: str, repo: Optional[Union[str, Path]] = None) -> bool:
     return True
 
 
-def checkout_commit(commit_hash: str, repo: Optional[Union[Path, str]] = None) -> bool:
+def checkout_commit(commit_hash: str, repo: Path | str | None = None) -> bool:
     """
     Checkout a specific commit
     """
@@ -207,7 +205,7 @@ def checkout_commit(commit_hash: str, repo: Optional[Union[Path, str]] = None) -
     return True
 
 
-def switch_tag(tag: Union[str, Path], repo: Optional[Union[Path, str]] = None) -> bool:
+def switch_tag(tag: str | Path, repo: Path | str | None = None) -> bool:
     """
     switch to the specified version tag of a local repo
     repo should be in the form of : path/.git
@@ -224,7 +222,7 @@ def switch_tag(tag: Union[str, Path], repo: Optional[Union[Path, str]] = None) -
     return True
 
 
-def switch_branch(branch: str, repo: Optional[Union[Path, str]] = None) -> bool:
+def switch_branch(branch: str, repo: Path | str | None = None) -> bool:
     """
     switch to the specified branch in a local repo"
     repo should be in the form of : path/.git
@@ -240,7 +238,7 @@ def switch_branch(branch: str, repo: Optional[Union[Path, str]] = None) -> bool:
     return True
 
 
-def fetch(repo: Union[Path, str]) -> bool:
+def fetch(repo: Path | str) -> bool:
     """
     fetches a repo and all tags
     repo should be in the form of : path/.git
@@ -255,7 +253,7 @@ def fetch(repo: Union[Path, str]) -> bool:
     return result.returncode == 0 if result else False
 
 
-def pull(repo: Union[Path, str], branch: str = "main", force: bool = True) -> bool:
+def pull(repo: Path | str, branch: str = "main", force: bool = True) -> bool:
     """
     pull a repo origin into main
     repo should be in the form of : path/.git
@@ -282,7 +280,7 @@ def pull(repo: Union[Path, str], branch: str = "main", force: bool = True) -> bo
     return result.returncode == 0
 
 
-def get_git_describe(folder: Optional[Union[Path, str]] = None):
+def get_git_describe(folder: Path | str | None = None):
     """
     Based on MicroPython makeversionhdr.py
     returns : current git tag, commits ,commit hash : "v1.19.1-841-g3446"

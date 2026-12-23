@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from typing import TYPE_CHECKING, Tuple
+from typing import TYPE_CHECKING
 
 from mpflash.common import BootloaderMethod
 from mpflash.errors import MPFlashError
@@ -26,9 +26,9 @@ class DFUBackend(FlashBackend):
     requires_bootloader = True
     priority = 10
 
-    preferred_bootloaders: Tuple[str, ...] = ("touch1200", "mpy", "manual")
+    preferred_bootloaders: tuple[str, ...] = ("touch1200", "mpy", "manual")
 
-    def is_board_ready(self, mcu: "MPFRemoteBoard") -> bool:
+    def is_board_ready(self, mcu: MPFRemoteBoard) -> bool:
         import time
 
         if _is_windows():

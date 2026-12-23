@@ -75,6 +75,7 @@ def cli_download(**kwargs) -> int:
     from mpflash.downloaded import clean_downloaded_firmwares
     from mpflash.mpboard_id import find_known_board
     from mpflash.mpboard_id.alternate import add_renamed_boards
+
     from .ask_input import ask_missing_params
     from .download import download
 

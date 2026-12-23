@@ -1,11 +1,11 @@
 import sqlite3
 from pathlib import Path
+from unittest.mock import MagicMock, PropertyMock
 
 import peewee
 import pytest
-from unittest.mock import MagicMock, PropertyMock
-from mpflash.config import MPFlashConfig
 
+from mpflash.config import MPFlashConfig
 from mpflash.db.core import (
     _init_database,
     create_database,

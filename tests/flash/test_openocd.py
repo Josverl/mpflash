@@ -237,17 +237,15 @@ def test_extracted_package_requires_all_files(tmp_path, missing):
         for name in ("firmware.hex", "PSE84_SMIF.FLM", "qspi_config.cfg"):
             if name != missing:
                 zf.writestr(name, "x")
-    with pytest.raises(MPFlashError, match="must contain"):
-        with ocd_flash.extracted_package(path):
-            pass
+    with pytest.raises(MPFlashError, match="must contain"), ocd_flash.extracted_package(path):
+        pass
 
 
 def test_extracted_package_rejects_non_zip(tmp_path):
     bad = tmp_path / "pkg.zip"
     bad.write_text("not a zip")
-    with pytest.raises(MPFlashError, match="not a valid"):
-        with ocd_flash.extracted_package(bad):
-            pass
+    with pytest.raises(MPFlashError, match="not a valid"), ocd_flash.extracted_package(bad):
+        pass
 
 
 def _args_for(package_zip, **kwargs):

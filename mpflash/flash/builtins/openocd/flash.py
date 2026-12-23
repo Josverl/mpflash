@@ -11,10 +11,11 @@ from __future__ import annotations
 import re
 import tempfile
 import zipfile
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterator, List, Optional
+from typing import TYPE_CHECKING
 
 from mpflash.errors import MPFlashError
 from mpflash.logger import log
@@ -50,7 +51,7 @@ def extracted_package(zip_path: Path) -> Iterator[FirmwarePackage]:
 
     with zf, tempfile.TemporaryDirectory(prefix="mpflash-openocd-") as tmp:
         dest = Path(tmp)
-        found: dict[str, List[Path]] = {".hex": [], ".flm": [], ".cfg": []}
+        found: dict[str, list[Path]] = {".hex": [], ".flm": [], ".cfg": []}
         for info in zf.infolist():
             name = Path(info.filename).name  # flatten: never trust archive paths
             suffix = Path(name).suffix.lower()
@@ -80,9 +81,9 @@ def build_args(
     package: FirmwarePackage,
     target_cfg: str,
     *,
-    scripts: Optional[Path] = None,
-    serial: Optional[str] = None,
-) -> List[str]:
+    scripts: Path | None = None,
+    serial: str | None = None,
+) -> list[str]:
     """Build the OpenOCD argument list that programs, verifies and resets the board."""
     if not serial or not _SERIAL_RE.fullmatch(serial):
         raise MPFlashError(f"Invalid probe serial number: {serial!r}")
@@ -101,7 +102,7 @@ def build_args(
         "reset run",
         "shutdown",
     ]
-    args: List[str] = []
+    args: list[str] = []
     if scripts:
         args += ["-s", str(scripts)]
     args += ["-s", str(package.cfg_dir)]
@@ -111,10 +112,10 @@ def build_args(
 
 
 def flash_openocd(
-    mcu: "MPFRemoteBoard",
+    mcu: MPFRemoteBoard,
     *,
     fw_file: Path,
-    probe_id: Optional[str] = None,
+    probe_id: str | None = None,
     assume_yes: bool = False,
     erase: bool = False,
     timeout: int = 180,

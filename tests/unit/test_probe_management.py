@@ -5,26 +5,28 @@ Tests probe discovery, connection handling, and flash programming
 without requiring actual hardware.
 """
 
-import pytest
-from unittest.mock import Mock, patch, MagicMock, call
+import tempfile
 from pathlib import Path
 from typing import cast
-import tempfile
+from unittest.mock import Mock, patch
+
+import pytest
+
+from mpflash.errors import MPFlashError
+from mpflash.flash.builtins.pyocd.flash import PyOCDFlash, PyOCDProbe, flash_pyocd
 
 # Import modules under test
 from mpflash.flash.builtins.pyocd.probes import (
     DebugProbe,
-    register_probe_implementation,
-    get_debug_probes,
-    find_debug_probe,
-    is_debug_programming_available,
     _probe_implementations,
+    find_debug_probe,
+    get_debug_probes,
+    is_debug_programming_available,
+    register_probe_implementation,
 )
-from mpflash.flash.builtins.pyocd.flash import PyOCDProbe, PyOCDFlash, flash_pyocd
-from mpflash.errors import MPFlashError
 
 # Import test fixtures
-from tests.fixtures.mock_pyocd_data import MOCK_PROBES, MOCK_MCUS, ERROR_SCENARIOS
+from tests.fixtures.mock_pyocd_data import MOCK_MCUS, MOCK_PROBES
 
 
 @pytest.fixture(autouse=True)

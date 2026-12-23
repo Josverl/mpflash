@@ -12,7 +12,7 @@ group. Built-ins and third-party plugins use the same contract.
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import TYPE_CHECKING, FrozenSet, Optional, Tuple
+from typing import TYPE_CHECKING
 
 from mpflash.flash.context import FlashContext, FlashResult, Platform, Reason
 
@@ -33,13 +33,13 @@ class FlashBackend(ABC):
     name: str = ""
 
     #: MicroPython port names this backend can flash (e.g. ``{"rp2", "samd"}``).
-    supported_ports: FrozenSet[str] = frozenset()
+    supported_ports: frozenset[str] = frozenset()
 
     #: Firmware file suffixes the backend understands, in preference order.
-    supported_formats: Tuple[str, ...] = ()
+    supported_formats: tuple[str, ...] = ()
 
     #: Host platforms this backend can run on.
-    supported_platforms: FrozenSet[Platform] = frozenset({Platform.LINUX, Platform.WINDOWS, Platform.MACOS, Platform.WSL2})
+    supported_platforms: frozenset[Platform] = frozenset({Platform.LINUX, Platform.WINDOWS, Platform.MACOS, Platform.WSL2})
 
     #: Whether this backend needs the board to be in bootloader mode first.
     requires_bootloader: bool = False
@@ -66,7 +66,7 @@ class FlashBackend(ABC):
         mcu: "MPFRemoteBoard",
         fw_file: Path,
         platform: Platform,
-    ) -> Optional[Reason]:
+    ) -> Reason | None:
         """Return ``None`` if the backend can flash this combination.
 
         Otherwise return a :class:`Reason` describing why not. The default
@@ -103,9 +103,9 @@ class FlashBackend(ABC):
     #: when the caller picks ``BootloaderMethod.AUTO``. Override either this
     #: class attribute or :meth:`get_preferred_bootloaders` when the order
     #: depends on the MCU.
-    preferred_bootloaders: Tuple[str, ...] = ()
+    preferred_bootloaders: tuple[str, ...] = ()
 
-    def get_preferred_bootloaders(self, mcu: "MPFRemoteBoard") -> Tuple[str, ...]:
+    def get_preferred_bootloaders(self, mcu: "MPFRemoteBoard") -> tuple[str, ...]:
         """Return the activator names this backend prefers for ``mcu``.
 
         Default returns :attr:`preferred_bootloaders`. Override when the

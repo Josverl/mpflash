@@ -118,7 +118,7 @@ def get_boardname(info: dict) -> None:
     try:
         from boardname import BOARD_ID  # type: ignore
 
-        log.info("Found BOARD_ID: {}".format(BOARD_ID))
+        log.info(f"Found BOARD_ID: {BOARD_ID}")
     except ImportError:
         log.warning("BOARD_ID not found")
         BOARD_ID = ""
@@ -231,7 +231,7 @@ def _process_micropython_version(info: dict[str, str]) -> None:
 def _process_mpy_info(info: dict[str, str]) -> None:
     """Process MPY architecture and version information."""
     # spell-checker: disable
-    if "mpy" in info and info["mpy"]:  # mpy on some v1.11+ builds
+    if info.get("mpy"):  # mpy on some v1.11+ builds
         sys_mpy = int(info["mpy"])
         # .mpy architecture
         try:
@@ -254,7 +254,7 @@ def _process_mpy_info(info: dict[str, str]) -> None:
         except IndexError:
             info["arch"] = "unknown"
         # .mpy version.minor
-        info["mpy"] = "v{}.{}".format(sys_mpy & 0xFF, sys_mpy >> 8 & 3)
+        info["mpy"] = f"v{sys_mpy & 0xFF}.{sys_mpy >> 8 & 3}"
 
 
 def _format_version_strings(info: dict[str, str]) -> None:

@@ -44,7 +44,7 @@ def format_filesystem(mcu: MPFRemoteBoard, *, timeout: int = 60) -> bool:
             resume=False,
             log_errors=True,
         )
-    except Exception as e:  # noqa: BLE001 - normalize for callers
+    except Exception as e:
         raise MPFlashError(f"Failed to format filesystem on {mcu.serialport}: {e}") from e
 
     text = "".join(output)

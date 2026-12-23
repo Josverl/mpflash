@@ -1,17 +1,16 @@
 import hashlib
 from collections.abc import Sequence
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import TypeAlias
 
 import click
-from typing_extensions import TypeAlias
 
 import mpflash.basicgit as git
 from mpflash.logger import log
 from mpflash.vendor.board_database import Database
 from mpflash.versions import micropython_versions
 
-BoardList: TypeAlias = List[Tuple[str, ...]]
+BoardList: TypeAlias = list[tuple[str, ...]]
 
 HERE = Path(__file__).parent.resolve()
 
@@ -49,7 +48,7 @@ def iter_boards(db: Database, version: str = ""):
 
 
 def boardlist_from_repo(
-    versions: List[str],
+    versions: list[str],
     mpy_dir: Path,
 ):
     longlist: BoardList = []
@@ -156,7 +155,7 @@ def package_repo(mpy_path: Path):
     default=None,
     help="Path to local micropython repo (default: ./repos/micropython).",
 )
-def cli(mpy_path: Optional[Path]):
+def cli(mpy_path: Path | None):
     """Package board metadata into a compressed archive.
 
     Enumerates boards and variants from a Micropython repo, builds CSV, and

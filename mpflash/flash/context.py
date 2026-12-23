@@ -9,7 +9,7 @@ esptool.
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 if TYPE_CHECKING:
     from mpflash.common import BootloaderMethod
@@ -40,7 +40,7 @@ class FlashContext:
     fw_file: Path
     erase: bool = False
     bootloader: Optional["BootloaderMethod"] = None
-    options: Dict[str, Any] = field(default_factory=dict)
+    options: dict[str, Any] = field(default_factory=dict)
     services: Optional["FlashServices"] = None
 
 

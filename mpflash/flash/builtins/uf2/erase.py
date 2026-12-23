@@ -25,7 +25,7 @@ DEFAULT_TIMEOUT = 60
 ERASE_TIMEOUTS = {"psoc-edge": 600}
 
 
-def erase_filesystem(mcu: "MPFRemoteBoard", *, timeout: int | None = None) -> bool:
+def erase_filesystem(mcu: MPFRemoteBoard, *, timeout: int | None = None) -> bool:
     """Erase the filesystem over serial, leaving the board on MicroPython.
 
     The board reboots via ``machine.reset()`` with a fresh empty filesystem and

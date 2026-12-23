@@ -1,9 +1,8 @@
 from pathlib import Path
-from typing import List
+from unittest.mock import Mock
 
 import pytest
 from click.testing import CliRunner
-from unittest.mock import Mock
 from pytest_mock import MockerFixture
 
 # # module under test :
@@ -35,7 +34,7 @@ pytestmark = pytest.mark.mpflash
         ("62", 0, ["download", "--force"]),
     ],
 )
-def test_mpflash_download(id, ex_code, args: List[str], mocker: MockerFixture, session_fx):
+def test_mpflash_download(id, ex_code, args: list[str], mocker: MockerFixture, session_fx):
     def fake_ask_missing_params(params: DownloadParams) -> DownloadParams:
         if "?" in params.ports:
             params.ports = ["esp32"]

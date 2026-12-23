@@ -1,6 +1,7 @@
-import pytest
 from unittest import mock
-from pathlib import Path
+
+import pytest
+
 from mpflash.flash.builtins.uf2.macos import wait_for_UF2_macos
 
 

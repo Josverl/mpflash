@@ -18,17 +18,16 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Optional
 
 import pytest
 
 
-def _env_port(name: str) -> Optional[str]:
+def _env_port(name: str) -> str | None:
     value = os.environ.get(name, "").strip()
     return value or None
 
 
-def _env_fw(name: str) -> Optional[Path]:
+def _env_fw(name: str) -> Path | None:
     value = os.environ.get(name, "").strip()
     if not value:
         return None
@@ -107,7 +106,7 @@ def hw_esp_firmware() -> Path:
 
 
 @pytest.fixture
-def hw_pyocd_probe() -> Optional[str]:
+def hw_pyocd_probe() -> str | None:
     probe = _env_port("MPFLASH_HW_PYOCD_PROBE")
     if not probe:
         pytest.skip("Set MPFLASH_HW_PYOCD_PROBE (or 'auto') to run pyOCD hardware tests")

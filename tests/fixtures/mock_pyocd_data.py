@@ -5,7 +5,7 @@ Contains sample target data, MCU descriptions, and command outputs
 that mimic real pyOCD behavior for testing without hardware dependencies.
 """
 
-from typing import Dict, List, Any, TypedDict, cast
+from typing import Any, TypedDict, cast
 
 from mpflash.remote_board import MPFRemoteBoard
 
@@ -144,7 +144,7 @@ class MockMCU:
 
     def get_mcu_info(self, *args, **kwargs):  # pragma: no cover - test stub
         """No-op stub; tests pre-populate attributes."""
-        return None
+        return
 
     def get_board_info_toml(self, *args, **kwargs):  # pragma: no cover - test stub
         return None
@@ -154,7 +154,7 @@ class MockMCU:
 
     def wait_for_restart(self, *args, **kwargs):  # pragma: no cover - test stub
         """No-op stub for post-flash USB re-enumeration in unit tests."""
-        return None
+        return
 
 
 _MOCK_MCUS = {

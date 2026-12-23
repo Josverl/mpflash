@@ -13,15 +13,14 @@ contribute additional activators by calling
 from __future__ import annotations
 
 import time
-from typing import Optional
 
 from mpflash.bootloader.detect import backend_for_port, in_bootloader
 from mpflash.bootloader.registry import get_activator, resolve_methods
 from mpflash.common import BootloaderMethod
 from mpflash.errors import MPFlashError
+from mpflash.flash.base import FlashBackend
 from mpflash.logger import log
 from mpflash.remote_board import MPFRemoteBoard
-from mpflash.flash.base import FlashBackend
 
 
 def enter_bootloader(
@@ -30,7 +29,7 @@ def enter_bootloader(
     timeout: int = 10,
     wait_after: int = 2,
     *,
-    backend: Optional[FlashBackend] = None,
+    backend: FlashBackend | None = None,
 ) -> bool:
     """Put the board into bootloader mode.
 

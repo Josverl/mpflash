@@ -27,10 +27,10 @@ def enter_bootloader_touch_1200bps(mcu: MPFRemoteBoard, timeout: int = 10):
 
     except serial.SerialException as e:
         log.exception(e)
-        raise MPFlashError(f"pySerial error: {str(e)}") from e
+        raise MPFlashError(f"pySerial error: {e!s}") from e
     except Exception as e:
         log.exception(e)
-        raise MPFlashError(f"Error: {str(e)}") from e
+        raise MPFlashError(f"Error: {e!s}") from e
 
     # be optimistic
     return True

@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Optional, cast
-import types
+from typing import cast
 
 import pytest
 
 from mpflash.common import FlashMethod
 from mpflash.errors import MPFlashError
+from mpflash.flash import flash_mcu
 from mpflash.flash.base import FlashBackend
 from mpflash.flash.context import FlashContext, FlashResult, Platform, Reason
 from mpflash.flash.registry import (
@@ -20,7 +20,6 @@ from mpflash.flash.registry import (
     select_backend,
     unregister,
 )
-from mpflash.flash import flash_mcu
 from mpflash.remote_board import MPFRemoteBoard
 
 

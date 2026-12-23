@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import List, Literal
+from typing import Literal
 
 from loguru import logger as log
 from rich.progress import track
@@ -15,7 +15,7 @@ from rich.progress import track
 from .boardid import get_board_id
 from .uf2disk import UF2Disk
 
-glb_dismount_me: List[UF2Disk] = []
+glb_dismount_me: list[UF2Disk] = []
 
 
 def get_uf2_drives():

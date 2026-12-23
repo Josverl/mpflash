@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: MIT
 
 from pathlib import Path
-from typing import List
 from unittest.mock import ANY, Mock
 
 import pytest
@@ -112,7 +111,7 @@ def test_flash_imported_external_board(version, serial, session_fx, tmp_path, mo
     ],
 )
 @pytest.mark.skip(reason="TODO: Test too complex to run reliablely")
-def test_mpflash_flash(id, ex_code, args: List[str], mocker: MockerFixture, serialport: str, session_fx):
+def test_mpflash_flash(id, ex_code, args: list[str], mocker: MockerFixture, serialport: str, session_fx):
     # fake COM99 as connected board
     fake = fakeboard(serialport)
 
@@ -158,10 +157,10 @@ def test_mpflash_flash(id, ex_code, args: List[str], mocker: MockerFixture, seri
 @pytest.mark.parametrize("assume_yes", [False, True])
 def test_mpflash_connected_comports(
     id,
-    serialports: List[str],
-    ports: List[str],
-    boards: List[str],
-    variants: List[str],
+    serialports: list[str],
+    ports: list[str],
+    boards: list[str],
+    variants: list[str],
     mocker: MockerFixture,
     assume_yes: bool,
 ):
@@ -222,9 +221,9 @@ def test_mpflash_connected_comports(
 )
 def test_mpflash_no_detected_boards(
     id,
-    serialports: List[str],
-    ports: List[str],
-    boards: List[str],
+    serialports: list[str],
+    ports: list[str],
+    boards: list[str],
     mocker: MockerFixture,
 ):
     # no boards specified - detect connected boards

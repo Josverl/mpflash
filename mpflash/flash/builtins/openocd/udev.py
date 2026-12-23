@@ -7,7 +7,6 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
-from typing import List
 
 from mpflash.logger import log
 
@@ -17,7 +16,7 @@ RULES_FILE = Path(__file__).resolve().parents[3] / "udev_rules" / "65-mpflash-in
 RULES_DIR = PurePosixPath("/etc/udev/rules.d")  # target path on Linux, even when formatted on Windows
 
 
-def install_commands() -> List[List[str]]:
+def install_commands() -> list[list[str]]:
     """The commands that install the rule and apply it to an already connected Infineon probe."""
     sudo = [] if hasattr(os, "geteuid") and os.geteuid() == 0 else ["sudo"]
     return [

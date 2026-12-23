@@ -1,10 +1,10 @@
 import pytest
-from mpflash.bootloader.activate import enter_bootloader
 from pytest_mock import MockerFixture
 from serial import SerialException
+
+from mpflash.bootloader.builtins.touch1200 import enter_bootloader_touch_1200bps
 from mpflash.errors import MPFlashError
 from mpflash.remote_board import MPFRemoteBoard
-from mpflash.bootloader.builtins.touch1200 import enter_bootloader_touch_1200bps
 
 pytestmark = [pytest.mark.mpflash]
 

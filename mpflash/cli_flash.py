@@ -4,7 +4,6 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import List
 from urllib.parse import unquote, urlparse
 
 import rich_click as click
@@ -258,11 +257,11 @@ DOWNLOAD_TIMEOUT = (10, 120)
 )
 @click.pass_context
 def cli_flash_board(ctx: click.Context, **kwargs) -> int:
-    import mpflash.download.jid as jid
-    import mpflash.mpboard_id as mpboard_id
+    from mpflash import mpboard_id
     from mpflash.ask_input import ask_missing_params
     from mpflash.connected import connected_ports_boards_variants
     from mpflash.db.models import Board
+    from mpflash.download import jid
     from mpflash.flash import flash_tasks
     from mpflash.flash.worklist import FlashTask, FlashTaskList, create_worklist
     from mpflash.list import show_mcus
@@ -501,7 +500,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
                 if direct_firmware.inferred_variant:
                     detected_id += f"-{direct_firmware.inferred_variant}"
                 log.info(f"Detected board ID {detected_id} from firmware path")
-    reflash_commands: List[str] = []
+    reflash_commands: list[str] = []
 
     # --erase and --format are mutually exclusive; only one makes sense at a time.
     if params.erase and params.format_fs:

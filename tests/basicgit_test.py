@@ -1,11 +1,10 @@
 import os
 import subprocess
-import sys
 from pathlib import Path
 from subprocess import CompletedProcess
+from unittest.mock import MagicMock
 
 import pytest
-from unittest.mock import MagicMock
 from pytest_mock import MockerFixture
 
 pytestmark = [pytest.mark.mpflash, pytest.mark.basicgit]

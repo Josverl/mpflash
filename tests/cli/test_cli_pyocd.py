@@ -20,7 +20,7 @@ class _Probe:
 
 
 def test_list_supported_targets_returns_empty_on_error(mocker):
-    import mpflash.cli_pyocd as cli_pyocd
+    from mpflash import cli_pyocd
 
     mocker.patch("mpflash.cli_pyocd.get_pyocd_targets", side_effect=RuntimeError("boom"))
     assert cli_pyocd.list_supported_targets() == {}

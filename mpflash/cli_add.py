@@ -1,7 +1,6 @@
 """CLI to add a custom MicroPython firmware."""
 
 from pathlib import Path
-from typing import Union
 
 import rich_click as click
 from loguru import logger as log
@@ -52,7 +51,7 @@ from .cli_group import cli
     help="""Overwrite existing firmware.""",
 )
 def cli_add_custom(
-    fw_path: Union[Path, str],
+    fw_path: Path | str,
     force: bool = False,
     description: str = "",
 ) -> int:

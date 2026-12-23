@@ -9,7 +9,6 @@ point.
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from pathlib import Path
-from typing import List, Optional
 
 from mpflash.errors import MPFlashError
 from mpflash.logger import log
@@ -21,7 +20,7 @@ class DebugProbe(ABC):
     def __init__(self, unique_id: str, description: str):
         self.unique_id = unique_id
         self.description = description
-        self.target_type: Optional[str] = None
+        self.target_type: str | None = None
 
     @abstractmethod
     def program_flash(self, firmware_path: Path, target_type: str, **options) -> bool:
@@ -70,10 +69,10 @@ def register_probe_implementation(name: str, probe_class: type[DebugProbe]) -> N
     log.debug(f"Registered {name} probe implementation")
 
 
-def get_debug_probes() -> List[DebugProbe]:
+def get_debug_probes() -> list[DebugProbe]:
     """Discover all available debug probes across all implementations."""
     _ensure_builtin_registrations()
-    probes: List[DebugProbe] = []
+    probes: list[DebugProbe] = []
     for name, probe_class in _probe_implementations.items():
         try:
             if probe_class.is_implementation_available():
@@ -85,7 +84,7 @@ def get_debug_probes() -> List[DebugProbe]:
     return probes
 
 
-def find_debug_probe(probe_id: Optional[str] = None) -> Optional[DebugProbe]:
+def find_debug_probe(probe_id: str | None = None) -> DebugProbe | None:
     """Find a debug probe by ID (supports partial matching), or return the first available."""
     probes = get_debug_probes()
     if not probes:

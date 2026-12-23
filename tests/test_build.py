@@ -1,4 +1,3 @@
-from pathlib import Path
 import subprocess
 import types
 
@@ -6,10 +5,10 @@ import pytest
 
 from mpflash.build import (
     BuildManager,
+    _detect_port_from_board_id,
     _split_board_variant,
     build_firmware,
     clean_firmware,
-    _detect_port_from_board_id,
     get_build_unavailable_reason,
     get_port_preferred_suffixes,
     import_firmware_to_database,

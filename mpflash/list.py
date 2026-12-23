@@ -1,5 +1,3 @@
-from typing import List
-
 from rich.progress import track
 from rich.table import Table
 
@@ -31,7 +29,7 @@ def usb_device_description(mcu: MPFRemoteBoard) -> str:
 
 
 def show_mcus(
-    conn_mcus: List[MPFRemoteBoard],
+    conn_mcus: list[MPFRemoteBoard],
     title: str = "Connected boards",
     refresh: bool = True,
     *,
@@ -49,7 +47,7 @@ def abbrv_family(family: str, is_wide: bool) -> str:
 
 
 def mcu_table(
-    conn_mcus: List[MPFRemoteBoard],
+    conn_mcus: list[MPFRemoteBoard],
     title: str = "Connected boards",
     refresh: bool = True,
     *,

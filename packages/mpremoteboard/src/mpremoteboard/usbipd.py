@@ -8,7 +8,6 @@ import re
 import shutil
 import subprocess
 from dataclasses import dataclass
-from typing import Optional
 
 log = logging.getLogger(__name__)
 
@@ -30,7 +29,7 @@ class UsbipdDevice:
     attached: bool
 
 
-def find_usbipd() -> Optional[str]:
+def find_usbipd() -> str | None:
     """Return the usbipd executable available through WSL interop."""
     return shutil.which("usbipd.exe") or shutil.which("usbipd")
 
@@ -71,7 +70,7 @@ def select_usbipd_device(
     vid: int,
     pid: int,
     serial_number: str,
-) -> Optional[UsbipdDevice]:
+) -> UsbipdDevice | None:
     """Select one physical device without guessing between identical boards."""
     candidates = [device for device in devices if device.vid == vid and device.pid == pid]
     if serial_number:
@@ -80,7 +79,7 @@ def select_usbipd_device(
     return candidates[0] if len(candidates) == 1 else None
 
 
-def _run_usbipd(executable: str, *args: str) -> Optional[subprocess.CompletedProcess[str]]:
+def _run_usbipd(executable: str, *args: str) -> subprocess.CompletedProcess[str] | None:
     try:
         return subprocess.run(
             [executable, *args],
@@ -100,7 +99,7 @@ def _find_current_device(
     vid: int,
     pid: int,
     serial_number: str,
-) -> Optional[UsbipdDevice]:
+) -> UsbipdDevice | None:
     state = _run_usbipd(executable, "state")
     if state is None or state.returncode != 0:
         return None
@@ -117,8 +116,8 @@ def reattach_usbipd_device(
     vid: int,
     pid: int,
     serial_number: str,
-    executable: Optional[str] = None,
-) -> Optional[bool]:
+    executable: str | None = None,
+) -> bool | None:
     """Reattach one USB device to WSL2.
 
     Returns ``True`` when the device is attached, ``False`` when an attach was

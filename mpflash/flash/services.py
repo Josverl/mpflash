@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 from mpflash.flash.context import Platform
 from mpflash.logger import log as _log
@@ -57,12 +57,12 @@ class FlashServices:
 
     def enter_bootloader(
         self,
-        mcu: "MPFRemoteBoard",
-        method: "BootloaderMethod",
+        mcu: MPFRemoteBoard,
+        method: BootloaderMethod,
         timeout: int = 10,
         wait_after: int = 2,
         *,
-        backend: Optional["FlashBackend"] = None,
+        backend: FlashBackend | None = None,
     ) -> bool:
         """Put the board into bootloader mode using the requested method.
 
@@ -81,10 +81,10 @@ class FlashServices:
             backend=backend,
         )
 
-    def wait_for_restart(self, mcu: "MPFRemoteBoard", timeout: int = 10) -> None:
+    def wait_for_restart(self, mcu: MPFRemoteBoard, timeout: int = 10) -> None:
         mcu.wait_for_restart(timeout=timeout)
 
-    def reenumerate(self, mcu: "MPFRemoteBoard") -> None:
+    def reenumerate(self, mcu: MPFRemoteBoard) -> None:
         """Refresh USB enumeration for the board after a flash + restart."""
         try:
             mcu.get_mcu_info()

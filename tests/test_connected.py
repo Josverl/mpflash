@@ -1,4 +1,3 @@
-import pytest
 from pytest_mock import MockerFixture
 from serial.tools.list_ports_common import ListPortInfo
 

@@ -7,7 +7,7 @@ short-circuit it in tests.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Tuple
+from typing import TYPE_CHECKING
 
 from mpflash.common import BootloaderMethod
 from mpflash.errors import MPFlashError
@@ -32,9 +32,9 @@ class UF2Backend(FlashBackend):
 
     # Per-port preferences are returned by ``get_preferred_bootloaders``;
     # this default covers anything not listed there.
-    preferred_bootloaders: Tuple[str, ...] = ("mpy", "touch1200", "manual")
+    preferred_bootloaders: tuple[str, ...] = ("mpy", "touch1200", "manual")
 
-    def get_preferred_bootloaders(self, mcu: "MPFRemoteBoard") -> Tuple[str, ...]:
+    def get_preferred_bootloaders(self, mcu: MPFRemoteBoard) -> tuple[str, ...]:
         # rp2 boards work best with machine.bootloader(); samd/nrf prefer 1200-baud touch.
         if mcu.port == "rp2":
             return ("mpy", "touch1200", "manual")
@@ -42,7 +42,7 @@ class UF2Backend(FlashBackend):
             return ("touch1200", "mpy", "manual")
         return self.preferred_bootloaders
 
-    def is_board_ready(self, mcu: "MPFRemoteBoard") -> bool:
+    def is_board_ready(self, mcu: MPFRemoteBoard) -> bool:
         from mpflash.flash.builtins.uf2 import waitfor_uf2
 
         if not mcu.port:

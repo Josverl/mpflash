@@ -1,11 +1,8 @@
-from typing import List
-
 import pytest
 from click.testing import CliRunner
 
 # module under test :
-import mpflash.cli_group as cli_group
-import mpflash.cli_main as cli_main
+from mpflash import cli_group, cli_main
 
 # mark all tests
 pytestmark = [pytest.mark.mpflash, pytest.mark.cli]
@@ -63,7 +60,7 @@ def test_global_usbipd_option(option: str, enabled: bool):
         ["--quiet", "--verbose"],
     ],
 )
-def test_cli_quiet(params: List[str]):
+def test_cli_quiet(params: list[str]):
     # can turn on verbose mode
     runner = CliRunner()
     result = runner.invoke(cli_main.cli, params)

@@ -12,7 +12,8 @@ activators alongside their flash backend.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Iterable, List, Optional, Sequence, Type
+from collections.abc import Iterable, Sequence
+from typing import TYPE_CHECKING
 
 from mpflash.logger import log
 
@@ -20,10 +21,10 @@ if TYPE_CHECKING:
     from mpflash.bootloader.base import BootloaderActivator
 
 # Map of name -> activator instance. Insertion order is preserved.
-_activators: "dict[str, BootloaderActivator]" = {}
+_activators: dict[str, BootloaderActivator] = {}
 
 
-def register(activator) -> "BootloaderActivator":
+def register(activator) -> BootloaderActivator:
     """Register an activator instance (or class — auto-instantiated).
 
     Re-registering the same ``name`` replaces the existing entry; this lets a
@@ -51,14 +52,14 @@ def _ensure_builtins() -> None:
     import mpflash.bootloader.builtins  # noqa: F401
 
 
-def get_activator(name: str) -> Optional["BootloaderActivator"]:
+def get_activator(name: str) -> BootloaderActivator | None:
     """Look up an activator by name; returns ``None`` if unknown."""
     if not _activators:
         _ensure_builtins()
     return _activators.get(name)
 
 
-def get_activators() -> List["BootloaderActivator"]:
+def get_activators() -> list[BootloaderActivator]:
     """Return every registered activator."""
     _ensure_builtins()
     return list(_activators.values())
@@ -66,8 +67,8 @@ def get_activators() -> List["BootloaderActivator"]:
 
 def resolve_methods(
     requested: str,
-    preferred: Optional[Sequence[str]] = None,
-) -> List[str]:
+    preferred: Sequence[str] | None = None,
+) -> list[str]:
     """Build the ordered list of activator names to try.
 
     * ``requested == "none"`` → ``[]`` (no activation needed).
@@ -82,7 +83,7 @@ def resolve_methods(
     if requested == "none":
         return []
 
-    seq: List[str]
+    seq: list[str]
     if requested == "auto":
         seq = list(preferred) if preferred else ["mpy", "manual"]
     else:
@@ -95,7 +96,7 @@ def resolve_methods(
 
     # Dedupe while preserving order, and drop names without a registered activator.
     seen: set[str] = set()
-    result: List[str] = []
+    result: list[str] = []
     for name in seq:
         if name in seen:
             continue
@@ -107,7 +108,7 @@ def resolve_methods(
     return result
 
 
-def iter_activators_for(names: Iterable[str]) -> Iterable["BootloaderActivator"]:
+def iter_activators_for(names: Iterable[str]) -> Iterable[BootloaderActivator]:
     """Yield activator instances for each name (skipping unknown names)."""
     for name in names:
         activator = get_activator(name)

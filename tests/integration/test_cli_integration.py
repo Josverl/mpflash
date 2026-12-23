@@ -5,9 +5,9 @@ Tests the CLI flash command with pyOCD method selection,
 parameter parsing, and error handling.
 """
 
+from unittest.mock import Mock, patch
+
 import pytest
-from unittest.mock import Mock, patch, MagicMock
-from pathlib import Path
 
 
 @pytest.fixture(autouse=True)
@@ -26,8 +26,7 @@ def _init_db(db_fx):
 @pytest.fixture(autouse=True)
 def _non_interactive_defaults(monkeypatch):
     """Avoid CI-only prompt flows by default; tests can override this."""
-    import mpflash.ask_input as ask_input
-    import mpflash.cli_flash as cli_flash
+    from mpflash import ask_input, cli_flash
 
     monkeypatch.setattr(ask_input, "ask_missing_params", lambda params: params)
 
@@ -44,11 +43,11 @@ from click.testing import CliRunner
 
 # Import CLI functions and related modules
 from mpflash.cli_flash import cli_flash_board
-from mpflash.common import FlashMethod, BootloaderMethod
+from mpflash.common import BootloaderMethod, FlashMethod
 from mpflash.errors import MPFlashError
 
 # Import test fixtures
-from tests.fixtures.mock_pyocd_data import MOCK_MCUS, MOCK_PROBES
+from tests.fixtures.mock_pyocd_data import MOCK_MCUS
 
 
 class TestCLIFlashCommandPyOCD:

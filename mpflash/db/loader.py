@@ -22,19 +22,18 @@ def load_data_from_zip(zip_file: Path) -> int:
         log.error(f"Zip file {zip_file} not found.")
         return 0
     count = 0
-    with zipfile.ZipFile(zip_file, "r") as zipf:
-        with zipf.open(csv_filename) as csv_file:
-            log.info("Reading CSV data...")
-            reader = csv.DictReader(io.TextIOWrapper(csv_file, "utf-8"))
+    with zipfile.ZipFile(zip_file, "r") as zipf, zipf.open(csv_filename) as csv_file:
+        log.info("Reading CSV data...")
+        reader = csv.DictReader(io.TextIOWrapper(csv_file, "utf-8"))
 
-            with database.atomic():
-                for row in reader:
-                    # upsert: replace existing record if primary key matches
-                    Board.insert(**row).on_conflict(
-                        conflict_target=[Board.board_id, Board.version],
-                        update=row,
-                    ).execute()
-                    count += 1
+        with database.atomic():
+            for row in reader:
+                # upsert: replace existing record if primary key matches
+                Board.insert(**row).on_conflict(
+                    conflict_target=[Board.board_id, Board.version],
+                    update=row,
+                ).execute()
+                count += 1
     log.info(f"Loaded {count} boards from {zip_file}")
     return count
 
@@ -54,51 +53,50 @@ def load_jsonl_to_db(jsonl_path: Path) -> int:
         raise FileNotFoundError(f"JSONL file not found: {jsonl_path}")
 
     num_records = 0
-    with jsonl_path.open("r", encoding="utf-8") as file:
-        with database.atomic():
-            for line in file:
-                record = json.loads(line.strip())
+    with jsonl_path.open("r", encoding="utf-8") as file, database.atomic():
+        for line in file:
+            record = json.loads(line.strip())
 
-                if "variant" in record:
-                    record["board_id"] = record.pop("variant")
-                if "firmware" in record:
-                    record["source"] = record.pop("firmware")
-                if "preview" in record:
-                    record["version"] = f"{record['version']}-preview" if record["preview"] else record["version"]
-                    record.pop("preview", None)
-                if "custom" not in record:
-                    record["custom"] = False
+            if "variant" in record:
+                record["board_id"] = record.pop("variant")
+            if "firmware" in record:
+                record["source"] = record.pop("firmware")
+            if "preview" in record:
+                record["version"] = f"{record['version']}-preview" if record["preview"] else record["version"]
+                record.pop("preview", None)
+            if "custom" not in record:
+                record["custom"] = False
 
-                firmware_file = str(Path(record["filename"]).as_posix()) if record["filename"] else ""
+            firmware_file = str(Path(record["filename"]).as_posix()) if record["filename"] else ""
 
-                existing_fw = Firmware.get_or_none(Firmware.firmware_file == firmware_file)
-                if existing_fw:
-                    existing_fw.board_id = record["board_id"]
-                    existing_fw.version = record["version"]
-                    existing_fw.source = record["source"]
-                    existing_fw.build = record["build"]
-                    existing_fw.custom = record["custom"]
-                    existing_fw.port = record["port"]
-                    existing_fw.save()
-                else:
-                    Firmware.insert(
-                        board_id=record["board_id"],
-                        version=record["version"],
-                        firmware_file=firmware_file,
-                        source=record["source"],
-                        build=record["build"],
-                        custom=record["custom"],
-                        port=record["port"],
-                    ).on_conflict(
-                        conflict_target=[Firmware.board_id, Firmware.version, Firmware.firmware_file],
-                        update={
-                            "source": record["source"],
-                            "build": record["build"],
-                            "custom": record["custom"],
-                            "port": record["port"],
-                        },
-                    ).execute()
-                num_records += 1
+            existing_fw = Firmware.get_or_none(Firmware.firmware_file == firmware_file)
+            if existing_fw:
+                existing_fw.board_id = record["board_id"]
+                existing_fw.version = record["version"]
+                existing_fw.source = record["source"]
+                existing_fw.build = record["build"]
+                existing_fw.custom = record["custom"]
+                existing_fw.port = record["port"]
+                existing_fw.save()
+            else:
+                Firmware.insert(
+                    board_id=record["board_id"],
+                    version=record["version"],
+                    firmware_file=firmware_file,
+                    source=record["source"],
+                    build=record["build"],
+                    custom=record["custom"],
+                    port=record["port"],
+                ).on_conflict(
+                    conflict_target=[Firmware.board_id, Firmware.version, Firmware.firmware_file],
+                    update={
+                        "source": record["source"],
+                        "build": record["build"],
+                        "custom": record["custom"],
+                        "port": record["port"],
+                    },
+                ).execute()
+            num_records += 1
 
     return num_records
 

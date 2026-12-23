@@ -4,12 +4,10 @@ This example shows how to use the modern, clean API for creating worklists.
 """
 
 from mpflash.flash.worklist import (
+    WorklistConfig,
+    create_manual_worklist,
     # New API
     create_worklist,
-    WorklistConfig,
-    create_auto_worklist,
-    create_manual_worklist,
-    FlashTask,
 )
 from mpflash.remote_board import MPFRemoteBoard
 

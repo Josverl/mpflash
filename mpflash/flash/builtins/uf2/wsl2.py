@@ -10,7 +10,6 @@ from __future__ import annotations
 import string
 import time
 from pathlib import Path
-from typing import List, Optional
 
 from loguru import logger as log
 from rich.progress import track
@@ -18,12 +17,12 @@ from rich.progress import track
 from .boardid import get_board_id
 
 
-def _candidate_mounts() -> List[Path]:
+def _candidate_mounts() -> list[Path]:
     """Return existing ``/mnt/<letter>`` paths on the WSL2 host."""
     base = Path("/mnt")
     if not base.is_dir():
         return []
-    candidates: List[Path] = []
+    candidates: list[Path] = []
     for letter in string.ascii_lowercase:
         candidate = base / letter
         # ``is_dir`` follows drvfs mounts and returns False when the drive is
@@ -36,11 +35,11 @@ def _candidate_mounts() -> List[Path]:
     return candidates
 
 
-def wait_for_UF2_wsl2(board_id: str, s_max: int = 10) -> Optional[Path]:
+def wait_for_UF2_wsl2(board_id: str, s_max: int = 10) -> Path | None:
     """Wait for the MCU to mount under ``/mnt/<letter>`` and return its path."""
     if s_max < 1:
         s_max = 10
-    destination: Optional[Path] = None
+    destination: Path | None = None
     for _ in track(
         range(s_max),
         description=f"Waiting for mcu to mount under /mnt ({s_max}s)",
@@ -67,4 +66,4 @@ def wait_for_UF2_wsl2(board_id: str, s_max: int = 10) -> Optional[Path]:
 
 def dismount_uf2_wsl2() -> None:
     """No-op: drvfs handles UF2 volume lifecycle automatically."""
-    return None
+    return

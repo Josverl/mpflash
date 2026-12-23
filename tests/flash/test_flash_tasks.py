@@ -3,13 +3,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from mpflash.common import BootloaderMethod
-from mpflash.common import FlashMethod
+from mpflash.common import BootloaderMethod, FlashMethod
 from mpflash.db.models import Firmware
 from mpflash.download.jid import ensure_firmware_downloaded_tasks
 from mpflash.errors import MPFlashError
 from mpflash.flash import flash_tasks
-from mpflash.flash.worklist import FlashTask, FlashTaskList
+from mpflash.flash.worklist import FlashTask
 from mpflash.remote_board import MPFRemoteBoard
 
 
@@ -415,14 +414,14 @@ def test_flash_tasks_raises_when_backend_has_no_compatible_firmware(
         patch("mpflash.flash.get_backend", return_value=backend),
         patch("mpflash.flash.find_downloaded_firmware", return_value=[]),
         patch("mpflash.download.download", return_value=1),
+        pytest.raises(MPFlashError, match="No firmware matching backend"),
     ):
-        with pytest.raises(MPFlashError, match="No firmware matching backend"):
-            flash_tasks(
-                [task],
-                erase=False,
-                bootloader=BootloaderMethod.AUTO,
-                method=FlashMethod.PYOCD,
-            )
+        flash_tasks(
+            [task],
+            erase=False,
+            bootloader=BootloaderMethod.AUTO,
+            method=FlashMethod.PYOCD,
+        )
 
     mock_flash_mcu.assert_not_called()
 

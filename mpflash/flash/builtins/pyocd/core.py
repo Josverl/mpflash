@@ -10,8 +10,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from functools import lru_cache
-from pathlib import Path
-from typing import Dict, List, Optional, Protocol, Tuple, TypedDict
+from typing import Protocol, TypedDict
 
 from mpflash.errors import MPFlashError
 from mpflash.logger import log
@@ -54,7 +53,7 @@ def _preview_output(text: str, max_lines: int = 12, max_chars: int = 2000) -> st
     return preview
 
 
-def _check_known_dependency_issues() -> Optional[str]:
+def _check_known_dependency_issues() -> str | None:
     """Check for known dependency chain issues on this Python version.
 
     Returns:
@@ -80,7 +79,7 @@ def _check_known_dependency_issues() -> Optional[str]:
 # =============================================================================
 
 
-def _run_pyocd_command(args: List[str], timeout: int = 30) -> subprocess.CompletedProcess:
+def _run_pyocd_command(args: list[str], timeout: int = 30) -> subprocess.CompletedProcess:
     """
     Run pyOCD command with security validation and error handling.
 
@@ -229,7 +228,7 @@ class _MCUInfo(Protocol):
     def port(self) -> str: ...
 
 
-def parse_mcu_info(mcu: _MCUInfo) -> Dict[str, str]:
+def parse_mcu_info(mcu: _MCUInfo) -> dict[str, str]:
     """
     Parse MCU information from connected device.
 
@@ -317,7 +316,7 @@ def parse_mcu_info(mcu: _MCUInfo) -> Dict[str, str]:
 
 
 @lru_cache(maxsize=1)
-def get_pyocd_targets() -> Dict[str, Dict[str, str]]:
+def get_pyocd_targets() -> dict[str, dict[str, str]]:
     """
     Get all available pyOCD targets using comprehensive discovery.
 
@@ -398,7 +397,7 @@ def get_pyocd_targets() -> Dict[str, Dict[str, str]]:
 # =============================================================================
 
 
-def fuzzy_match_target(mcu_info: Dict[str, str], pyocd_targets: Dict[str, Dict[str, str]]) -> Optional[str]:
+def fuzzy_match_target(mcu_info: dict[str, str], pyocd_targets: dict[str, dict[str, str]]) -> str | None:
     """
     Find the best matching pyOCD target using fuzzy string matching.
 
@@ -458,18 +457,19 @@ def fuzzy_match_target(mcu_info: Dict[str, str], pyocd_targets: Dict[str, Dict[s
         scores = []
 
         # 1. Direct chip family match
-        if any(alias and len(alias) >= 4 and alias in target_normalized for alias in family_aliases):
-            family_score = 1.0
-        elif chip_family.lower() in target_lower:
+        if any(alias and len(alias) >= 4 and alias in target_normalized for alias in family_aliases) or chip_family.lower() in target_lower:
             family_score = 1.0
         else:
             family_score = SequenceMatcher(None, chip_family.lower(), target_lower).ratio()
         scores.append(("family", family_score * 0.5))
 
         # 2. Part number match (if available)
-        if part_number and any(alias and len(alias) >= 4 and alias in part_normalized for alias in family_aliases):
-            part_score = 1.0
-        elif part_number and chip_family in part_number:
+        if (
+            part_number
+            and any(alias and len(alias) >= 4 and alias in part_normalized for alias in family_aliases)
+            or part_number
+            and chip_family in part_number
+        ):
             part_score = 1.0
         elif part_number:
             part_score = SequenceMatcher(None, chip_family, part_number).ratio()
@@ -479,13 +479,16 @@ def fuzzy_match_target(mcu_info: Dict[str, str], pyocd_targets: Dict[str, Dict[s
 
         # 3. Port/platform match
         port_score = 0.0
-        if port == "stm32" and target_lower.startswith("stm32"):
-            port_score = 0.2
-        elif port == "rp2" and "rp20" in target_lower:
-            port_score = 0.2
-        elif port == "samd" and "samd" in target_lower:
-            port_score = 0.2
-        elif port in {"renesas-ra", "renesas"} and ("r7f" in target_lower or "renesas" in vendor or "ra" in target_lower):
+        if (
+            port == "stm32"
+            and target_lower.startswith("stm32")
+            or port == "rp2"
+            and "rp20" in target_lower
+            or port == "samd"
+            and "samd" in target_lower
+            or port in {"renesas-ra", "renesas"}
+            and ("r7f" in target_lower or "renesas" in vendor or "ra" in target_lower)
+        ):
             port_score = 0.2
         scores.append(("port", port_score))
 
@@ -612,7 +615,7 @@ def auto_install_pack_for_target(chip_family: str) -> bool:
 _target_cache: dict[str, str | None] = {}
 
 
-def detect_pyocd_target(mcu: _MCUInfo, auto_install_packs: bool = True) -> Optional[str]:
+def detect_pyocd_target(mcu: _MCUInfo, auto_install_packs: bool = True) -> str | None:
     """
     Detect pyOCD target type for a connected MCU with automatic pack installation.
 
@@ -734,7 +737,7 @@ def get_unsupported_reason(mcu: MPFRemoteBoard) -> str:
     port = mcu_info.get("port", "unknown")
 
     if port in ["esp32", "esp8266"]:
-        return f"ESP32/ESP8266 use Xtensa/RISC-V cores, not Cortex-M. Use 'mpflash flash --method esptool' instead of pyOCD."
+        return "ESP32/ESP8266 use Xtensa/RISC-V cores, not Cortex-M. Use 'mpflash flash --method esptool' instead of pyOCD."
     elif chip_family.startswith("STM32"):
         return (
             f"STM32 variant {chip_family} not found in pyOCD targets. "
@@ -751,10 +754,10 @@ def get_unsupported_reason(mcu: MPFRemoteBoard) -> str:
         )
     elif chip_family.startswith("RP20"):
         return (
-            f"RP2040/RP2350 not supported. "
-            f"Try: 1) Update pyOCD to latest version, "
-            f"2) Use UF2 bootloader instead: 'mpflash flash --method uf2', "
-            f"3) Check if target is in bootloader mode."
+            "RP2040/RP2350 not supported. "
+            "Try: 1) Update pyOCD to latest version, "
+            "2) Use UF2 bootloader instead: 'mpflash flash --method uf2', "
+            "3) Check if target is in bootloader mode."
         )
     else:
         return (
@@ -790,6 +793,6 @@ class MCUIdentifier:
 
 
 @lru_cache(maxsize=128)
-def cached_target_lookup(mcu_id: MCUIdentifier) -> Optional[str]:
+def cached_target_lookup(mcu_id: MCUIdentifier) -> str | None:
     """Cached version of target lookup for performance."""
     return detect_pyocd_target(mcu_id, auto_install_packs=False)

@@ -1,5 +1,3 @@
-from typing import List, Tuple
-
 from rich import print
 from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn, TimeElapsedColumn
 from rich.table import Column
@@ -9,8 +7,8 @@ from mpflash.remote_board import MPFRemoteBoard
 
 
 def connected_ports_boards_variants(
-    *, include: List[str], ignore: List[str], bluetooth: bool = False
-) -> Tuple[List[str], List[str], List[str], List[MPFRemoteBoard]]:
+    *, include: list[str], ignore: list[str], bluetooth: bool = False
+) -> tuple[list[str], list[str], list[str], list[MPFRemoteBoard]]:
     """
     Returns a tuple containing lists of unique ports and boards from the connected MCUs.
     Boards that are physically connected, but give no tangible response are ignored.
@@ -38,7 +36,7 @@ rp_text = TextColumn("{task.description} {task.fields[device]}", table_column=Co
 rp_bar = BarColumn(bar_width=None, table_column=Column())
 
 
-def list_mcus(*, ignore: List[str], include: List[str], bluetooth: bool = False) -> List[MPFRemoteBoard]:
+def list_mcus(*, ignore: list[str], include: list[str], bluetooth: bool = False) -> list[MPFRemoteBoard]:
     """
     Retrieves information about connected microcontroller boards.
 

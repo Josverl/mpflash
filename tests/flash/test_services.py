@@ -9,7 +9,7 @@ from mpflash.flash.services import FlashServices
 
 
 def test_detect_current_platform_variants(monkeypatch):
-    import mpflash.flash.services as services
+    from mpflash.flash import services
 
     fake_mpremote = SimpleNamespace(ON_WSL2=True)
     monkeypatch.setitem(__import__("sys").modules, "mpremoteboard", fake_mpremote)

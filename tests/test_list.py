@@ -1,5 +1,4 @@
 import sys
-from typing import List
 
 import jsons
 import pytest
@@ -28,7 +27,7 @@ mcus_2_txt = """
     }
 ]
 """
-mcus_2 = jsons.loads(mcus_2_txt, List[MPFRemoteBoard])
+mcus_2 = jsons.loads(mcus_2_txt, list[MPFRemoteBoard])
 
 
 @pytest.mark.parametrize(

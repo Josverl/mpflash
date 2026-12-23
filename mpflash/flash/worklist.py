@@ -28,11 +28,9 @@ tasks = create_worklist("1.22.0", connected_comports=all_boards, include_ports=[
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional, cast
+from typing import TypeAlias, cast
 
 from loguru import logger as log
-
-from typing_extensions import TypeAlias
 
 from mpflash.common import filtered_portinfos
 from mpflash.config import config
@@ -51,7 +49,7 @@ class FlashTask:
     """Represents a single board-firmware flashing task."""
 
     board: MPFRemoteBoard
-    firmware: Optional[Firmware]
+    firmware: Firmware | None
 
     @property
     def is_valid(self) -> bool:
@@ -74,11 +72,11 @@ class WorklistConfig:
     """Configuration for creating worklists."""
 
     version: str
-    include_ports: Optional[List[str]] = None
-    ignore_ports: Optional[List[str]] = None
-    board_id: Optional[str] = None
+    include_ports: list[str] | None = None
+    ignore_ports: list[str] | None = None
+    board_id: str | None = None
     custom_firmware: bool = False
-    port: Optional[str] = None  # user-specified port override
+    port: str | None = None  # user-specified port override
     cpu: str | None = None
 
     def __post_init__(self):
@@ -101,18 +99,18 @@ class WorklistConfig:
 
     @classmethod
     def for_filtered_boards(
-        cls, version: str, include_ports: Optional[List[str]] = None, ignore_ports: Optional[List[str]] = None
+        cls, version: str, include_ports: list[str] | None = None, ignore_ports: list[str] | None = None
     ) -> "WorklistConfig":
         """Create config for filtered board selection."""
         return cls(version=version, include_ports=include_ports or [], ignore_ports=ignore_ports or [])
 
 
-FlashTaskList: TypeAlias = List[FlashTask]
+FlashTaskList: TypeAlias = list[FlashTask]
 
 # #########################################################################################################
 
 
-def _create_flash_task(board: MPFRemoteBoard, firmware: Optional[Firmware]) -> FlashTask:
+def _create_flash_task(board: MPFRemoteBoard, firmware: Firmware | None) -> FlashTask:
     """Create a FlashTask from board and firmware."""
     return FlashTask(board=board, firmware=firmware)
 
@@ -151,7 +149,7 @@ def _is_port_compatible_firmware(port: str, firmware_file: str) -> bool:
     return ext in preferred_ext[port]
 
 
-def _find_firmware_for_board(board: MPFRemoteBoard, version: str, custom: bool = False) -> Optional[Firmware]:
+def _find_firmware_for_board(board: MPFRemoteBoard, version: str, custom: bool = False) -> Firmware | None:
     """Find appropriate firmware for a board."""
     board_id = f"{board.board}-{board.variant}" if board.variant else board.board
     firmwares = find_downloaded_firmware(board_id=board_id, version=version, port=board.port, custom=custom)
@@ -214,10 +212,10 @@ def _create_manual_board(serial_port: str, board_id: str, version: str, custom: 
 
 
 def _filter_connected_comports(
-    all_boards: List[MPFRemoteBoard],
-    include: List[str],
-    ignore: List[str],
-) -> List[MPFRemoteBoard]:
+    all_boards: list[MPFRemoteBoard],
+    include: list[str],
+    ignore: list[str],
+) -> list[MPFRemoteBoard]:
     """Filter connected boards based on include/ignore patterns."""
     try:
         allowed_ports = [
@@ -244,13 +242,13 @@ def _filter_connected_comports(
 def create_worklist(
     version: str,
     *,
-    connected_comports: Optional[List[MPFRemoteBoard]] = None,
-    serial_ports: Optional[List[str]] = None,
-    board_id: Optional[str] = None,
-    include_ports: Optional[List[str]] = None,
-    ignore_ports: Optional[List[str]] = None,
+    connected_comports: list[MPFRemoteBoard] | None = None,
+    serial_ports: list[str] | None = None,
+    board_id: str | None = None,
+    include_ports: list[str] | None = None,
+    ignore_ports: list[str] | None = None,
     custom_firmware: bool = False,
-    port: Optional[str] = None,
+    port: str | None = None,
     cpu: str | None = None,
 ) -> FlashTaskList:
     """High-level function to create a worklist based on different scenarios.
@@ -315,7 +313,7 @@ def create_worklist(
 
 
 def create_auto_worklist(
-    connected_comports: List[MPFRemoteBoard],
+    connected_comports: list[MPFRemoteBoard],
     config: WorklistConfig,
 ) -> FlashTaskList:
     """Create a worklist by automatically detecting firmware for connected boards.
@@ -344,7 +342,7 @@ def create_auto_worklist(
 
 
 def create_manual_worklist(
-    serial_ports: List[str],
+    serial_ports: list[str],
     config: WorklistConfig,
 ) -> FlashTaskList:
     """Create a worklist for manually specified boards and firmware.
@@ -373,7 +371,7 @@ def create_manual_worklist(
 
 
 def create_filtered_worklist(
-    all_boards: List[MPFRemoteBoard],
+    all_boards: list[MPFRemoteBoard],
     config: WorklistConfig,
 ) -> FlashTaskList:
     """Create a worklist for filtered connected boards.

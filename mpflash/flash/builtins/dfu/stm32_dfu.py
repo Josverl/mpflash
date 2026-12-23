@@ -1,8 +1,8 @@
 import platform
 from pathlib import Path
-from typing import Optional
 
 from loguru import logger as log
+
 from mpflash.common import udev_rules_error_message
 from mpflash.remote_board import MPFRemoteBoard
 
@@ -61,7 +61,7 @@ def flash_stm32_dfu(
     *,
     erase: bool = True,
     address: int = 0x08000000,
-) -> Optional[MPFRemoteBoard]:
+) -> MPFRemoteBoard | None:
     """
     Flashes the STM32 microcontroller using DFU (Device Firmware Upgrade).
 

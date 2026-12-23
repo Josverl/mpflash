@@ -5,7 +5,7 @@ import platform
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import List, Optional, Union
+from typing import Union
 
 from serial.tools import list_ports
 from serial.tools.list_ports_common import ListPortInfo
@@ -34,12 +34,12 @@ SA_PORTS = {"windows", "unix", "webassembly"}
 class Params:
     """Common parameters for downloading and flashing firmware"""
 
-    ports: List[str] = field(default_factory=list)
-    boards: List[str] = field(default_factory=list)
+    ports: list[str] = field(default_factory=list)
+    boards: list[str] = field(default_factory=list)
     variant: str = ""
-    versions: List[str] = field(default_factory=list)
-    serial: List[str] = field(default_factory=list)
-    ignore: List[str] = field(default_factory=list)
+    versions: list[str] = field(default_factory=list)
+    serial: list[str] = field(default_factory=list)
+    ignore: list[str] = field(default_factory=list)
     bluetooth: bool = False
     force: bool = False
 
@@ -49,7 +49,7 @@ class DownloadParams(Params):
     """Parameters for downloading firmware"""
 
     clean: bool = False
-    destination: Optional[Path] = None
+    destination: Path | None = None
 
 
 class BootloaderMethod(Enum):
@@ -79,7 +79,7 @@ class FlashParams(Params):
     cpu: str = ""
     flash_mode: str = "keep"  # keep, qio, qout, dio, dout
     custom: bool = False
-    volumes: List[str] = field(default_factory=list)
+    volumes: list[str] = field(default_factory=list)
     retry_on_error: bool = True
     retry_baud: int = 115_200
     retry_flash_mode: str = "dio"  # qio, qout, dio, dout
@@ -97,7 +97,7 @@ def udev_rules_error_message(
     rule_name: str,
     *,
     device_label: str,
-    destination_name: Optional[str] = None,
+    destination_name: str | None = None,
     next_step: str = "Then reconnect the device and try again.",
 ) -> str:
     """Build a reusable Linux udev permissions help message.
@@ -123,10 +123,10 @@ def udev_rules_error_message(
 
 
 def filtered_comports(
-    ignore: Optional[List[str]] = None,
-    include: Optional[List[str]] = None,
+    ignore: list[str] | None = None,
+    include: list[str] | None = None,
     bluetooth: bool = False,
-) -> List[str]:
+) -> list[str]:
     """
     Get a list of filtered comports using the include and ignore lists.
     both can be globs (e.g. COM*) or exact port names (e.g. COM1)
@@ -135,10 +135,10 @@ def filtered_comports(
 
 
 def filtered_portinfos(
-    ignore: Optional[List[str]] = None,
-    include: Optional[List[str]] = None,
+    ignore: list[str] | None = None,
+    include: list[str] | None = None,
     bluetooth: bool = False,
-) -> List[ListPortInfo]:  # sourcery skip: assign-if-exp
+) -> list[ListPortInfo]:  # sourcery skip: assign-if-exp
     """
     Get a list of filtered comports using the include and ignore lists.
     both can be globs (e.g. COM*) or exact port names (e.g. COM1)

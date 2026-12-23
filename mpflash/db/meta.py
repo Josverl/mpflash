@@ -1,5 +1,4 @@
 from sqlite3 import DatabaseError, OperationalError
-from typing import Optional
 
 import peewee
 from loguru import logger as log
@@ -35,7 +34,7 @@ def set_metadata(metadata: dict):
         ).execute()
 
 
-def get_metadata_value(name: str) -> Optional[str]:
+def get_metadata_value(name: str) -> str | None:
     """
     Get metadata value by name.
 

@@ -1,12 +1,8 @@
 """Tests for mpflash.flash.builtins.dfu.stm32_dfu - STM32 DFU flashing with .dfu and .bin support."""
 
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import pytest
-
 from mpflash.remote_board import MPFRemoteBoard
-
 
 # ---------------------------------------------------------------------------
 # Helpers
