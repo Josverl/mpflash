@@ -48,7 +48,7 @@ def test_flash_imported_external_board(version, serial, session_fx, tmp_path, mo
 
     board_id = "M5STACK_PAPERCOLOR"
     assert not Board.select().where(Board.board_id == board_id).exists()
-    Firmware.delete().where(Firmware.board_id == board_id).execute()
+    Firmware.delete().where(Firmware.board_id == board_id).execute()  # type: ignore[misc]
     firmware_file = tmp_path / f"{board_id}-{version}.bin"
     firmware_file.write_bytes(b"custom firmware")
     Firmware.create(

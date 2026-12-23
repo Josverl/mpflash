@@ -236,7 +236,7 @@ def test_flash_tasks_flash_failed(mock_config, mock_flash_mcu):
 
 @patch("mpflash.flash.flash_mcu")
 @patch("mpflash.flash.config")
-def test_flash_tasks_custom_firmware(mock_config, mock_flash_mcu):
+def test_flash_tasks_custom_firmware(mock_config, mock_flash_mcu, mocker):
     """Test flashing custom firmware with TOML updates."""
     mock_config.firmware_folder = Path("/test/firmware")
     updated_board = MagicMock()
@@ -245,8 +245,10 @@ def test_flash_tasks_custom_firmware(mock_config, mock_flash_mcu):
     board = MPFRemoteBoard("COM1")
     board.board_id = "ESP32_GENERIC"
     board.serialport = "COM1"
-    board.get_board_info_toml = MagicMock()
-    board.set_board_info_toml = MagicMock()
+    get_toml = MagicMock()
+    set_toml = MagicMock()
+    mocker.patch.object(board, "get_board_info_toml", get_toml)
+    mocker.patch.object(board, "set_board_info_toml", set_toml)
     board.toml = {}
 
     fw = Firmware(
@@ -264,8 +266,8 @@ def test_flash_tasks_custom_firmware(mock_config, mock_flash_mcu):
         result = flash_tasks([task], erase=False, bootloader=BootloaderMethod.AUTO)
 
     assert len(result) == 1
-    board.get_board_info_toml.assert_called_once()
-    board.set_board_info_toml.assert_called_once()
+    get_toml.assert_called_once()
+    set_toml.assert_called_once()
     assert board.toml["description"] == "Custom firmware"
     assert board.toml["mpflash"]["board_id"] == "ESP32_GENERIC"
     assert board.toml["mpflash"]["custom_id"] == "custom_123"
@@ -273,7 +275,7 @@ def test_flash_tasks_custom_firmware(mock_config, mock_flash_mcu):
 
 @patch("mpflash.flash.flash_mcu")
 @patch("mpflash.flash.config")
-def test_flash_tasks_custom_firmware_without_custom_id(mock_config, mock_flash_mcu):
+def test_flash_tasks_custom_firmware_without_custom_id(mock_config, mock_flash_mcu, mocker):
     """None custom_id should not be written to TOML metadata."""
     mock_config.firmware_folder = Path("/test/firmware")
     updated_board = MagicMock()
@@ -282,8 +284,10 @@ def test_flash_tasks_custom_firmware_without_custom_id(mock_config, mock_flash_m
     board = MPFRemoteBoard("COM1")
     board.board_id = "ESP32_GENERIC"
     board.serialport = "COM1"
-    board.get_board_info_toml = MagicMock()
-    board.set_board_info_toml = MagicMock()
+    get_toml = MagicMock()
+    set_toml = MagicMock()
+    mocker.patch.object(board, "get_board_info_toml", get_toml)
+    mocker.patch.object(board, "set_board_info_toml", set_toml)
     board.toml = {}
 
     fw = Firmware(
@@ -301,8 +305,8 @@ def test_flash_tasks_custom_firmware_without_custom_id(mock_config, mock_flash_m
         result = flash_tasks([task], erase=False, bootloader=BootloaderMethod.AUTO)
 
     assert len(result) == 1
-    board.get_board_info_toml.assert_called_once()
-    board.set_board_info_toml.assert_called_once()
+    get_toml.assert_called_once()
+    set_toml.assert_called_once()
     assert board.toml["description"] == "Custom firmware"
     assert board.toml["mpflash"]["board_id"] == "ESP32_GENERIC"
     assert "custom_id" not in board.toml["mpflash"]

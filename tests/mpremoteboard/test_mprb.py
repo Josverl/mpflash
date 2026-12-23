@@ -576,6 +576,15 @@ def test_get_board_info_toml_missing_file_preserves_connected(mocker: MockerFixt
     assert m_run.call_args.kwargs.get("resume") is False
 
 
+def test_get_board_info_toml_accepts_resume(mocker: MockerFixture):
+    mprb = MPFRemoteBoard("COM15")
+    m_run = mocker.patch.object(mprb, "run_command_once", return_value=(1, []))
+
+    mprb.get_board_info_toml(resume=True)
+
+    assert m_run.call_args.kwargs["resume"] is True
+
+
 def test_mpy_fw_info_keeps_description(monkeypatch):
     from mpremoteboard import mpy_fw_info as mpy_info
 

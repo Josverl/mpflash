@@ -519,7 +519,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
 
     # Detect connected boards if not specified,
     # and ask for input if boards cannot be detected
-    all_boards = []
+    all_boards: list[MPFRemoteBoard] = []
     if not params.boards and not direct_firmware:
         # nothing specified - detect connected boards
         # Respect an explicit --serial filter instead of scanning all ports.
@@ -554,17 +554,18 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
 
     # Ask for missing input if needed
     if direct_firmware:
-        params = ask_missing_params(
+        selected_params = ask_missing_params(
             params,
             ask_board=params.boards == ["?"] or params.variant == "?",
             ask_for_port=not params.ports,
             use_existing_port=True,
         )
     else:
-        params = ask_missing_params(params)
-    if not params:  # Cancelled by user
+        selected_params = ask_missing_params(params)
+    if not selected_params:  # Cancelled by user
         ctx.exit(2)
-    assert isinstance(params, FlashParams)
+    assert isinstance(selected_params, FlashParams)
+    params = selected_params
     board_specified = board_specified or board_selected_interactively
     if direct_firmware:
         direct_board_info = _direct_board_metadata(params)
@@ -767,6 +768,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
         if direct_firmware and flash_method != FlashMethod.AUTO:
             from mpflash.flash.registry import get_backend
 
+            assert firmware_path is not None
             backend = get_backend(flash_method.value)
             if backend and backend.supported_formats and firmware_path.suffix.lower() not in backend.supported_formats:
                 raise click.UsageError(

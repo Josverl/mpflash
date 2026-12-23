@@ -182,6 +182,20 @@ class TestProbeConnect:
         assert probe._connected is True
 
     @patch("mpflash.flash.builtins.pyocd.flash._ensure_pyocd")
+    def test_detect_target_can_disable_auto_unlock(self, mock_ensure):
+        helper = Mock()
+        session = Mock()
+        session.target.part_number = "RP2040"
+        helper.session_with_chosen_probe.return_value = session
+        mock_ensure.return_value = {"ConnectHelper": helper}
+        probe = PyOCDProbe("ID", "desc")
+
+        assert probe.detect_target(auto_unlock=False) == "rp2040"
+        assert helper.session_with_chosen_probe.call_args.kwargs["options"]["auto_unlock"] is False
+        probe.disconnect()
+        session.close.assert_called_once()
+
+    @patch("mpflash.flash.builtins.pyocd.flash._ensure_pyocd")
     def test_connect_session_none_raises(self, mock_ensure):
         helper = Mock()
         helper.session_with_chosen_probe.return_value = None

@@ -31,6 +31,10 @@ def test_detect_current_platform_variants(monkeypatch):
 
 
 def test_reenumerate_swallows_errors(monkeypatch):
+    from typing import cast
+
+    from mpflash.remote_board import MPFRemoteBoard
+
     services = FlashServices()
 
     class _MCU:
@@ -38,4 +42,4 @@ def test_reenumerate_swallows_errors(monkeypatch):
             raise RuntimeError("usb glitch")
 
     mcu = _MCU()
-    services.reenumerate(mcu)
+    services.reenumerate(cast(MPFRemoteBoard, mcu))

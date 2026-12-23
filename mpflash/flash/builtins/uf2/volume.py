@@ -51,7 +51,7 @@ def wait_for_volume(board_id: str, timeout: int = 10) -> Optional[Path]:
     if platform is Platform.LINUX:
         from .linux import wait_for_UF2_linux
 
-        return wait_for_UF2_linux(board_id=board_id, s_max=timeout)
+        return wait_for_UF2_linux(board_id=board_id, s_max=timeout) or None
     if platform is Platform.WINDOWS:
         from .windows import wait_for_UF2_windows
 

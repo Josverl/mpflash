@@ -14,7 +14,7 @@ COL_HIGHLIGHT = "[italic bright_cyan]"
 
 def usb_device_description(mcu: MPFRemoteBoard) -> str:
     """Format the VID:PID and available USB descriptors without duplicates."""
-    descriptors = []
+    descriptors: list[str] = []
     for value in (
         mcu.usb_manufacturer,
         mcu.usb_product,

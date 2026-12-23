@@ -10,7 +10,7 @@ import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import ClassVar, TypeVar
+from typing import Any, ClassVar, Protocol, TypeVar
 
 import serial.tools.list_ports
 
@@ -38,6 +38,16 @@ _T = TypeVar("_T")
 ###############################################################################################
 
 
+class _BoardLogger(Protocol):
+    def debug(self, message: Any, /) -> None: ...
+
+    def info(self, message: Any, /) -> None: ...
+
+    def warning(self, message: Any, /) -> None: ...
+
+    def error(self, message: Any, /) -> None: ...
+
+
 class MPRemoteBoard:
     """Raw MicroPython board connection and metadata API.
 
@@ -46,7 +56,7 @@ class MPRemoteBoard:
     resolution and restart hooks.
     """
 
-    _logger = log
+    _logger: ClassVar[_BoardLogger] = log
     retry_policies: ClassVar[dict[str, tuple[int, float]]] = {}
     _restart_probe_exceptions: ClassVar[tuple[type[BaseException], ...]] = (ConnectionError, MPRemoteBoardError)
 
@@ -62,7 +72,7 @@ class MPRemoteBoard:
         self._board_id = ""
 
         self.serialport: str = serialport
-        self.firmware = {}
+        self.firmware: dict[str, Any] = {}
 
         self.connected = False
         self.path: Path | None = None
@@ -82,7 +92,7 @@ class MPRemoteBoard:
         self.usb_description = ""
         self.usb_serial_number = ""
         self.serial_number = ""
-        self.toml = {}
+        self.toml: dict[str, Any] = {}
 
         # For filesystem paths (UF2 volume paths), skip serial port lookup.
         # On POSIX, Windows-style drive roots like "D:\\" are not recognized

@@ -7,6 +7,7 @@ point.
 """
 
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from pathlib import Path
 from typing import List, Optional
 
@@ -33,7 +34,7 @@ class DebugProbe(ABC):
 
     @classmethod
     @abstractmethod
-    def discover(cls) -> List["DebugProbe"]:
+    def discover(cls) -> Sequence["DebugProbe"]:
         """Discover all probes of this type."""
 
     def __str__(self) -> str:
@@ -41,7 +42,7 @@ class DebugProbe(ABC):
 
 
 # Registry for probe implementations
-_probe_implementations: "dict[str, type]" = {}
+_probe_implementations: dict[str, type[DebugProbe]] = {}
 
 
 def _ensure_builtin_registrations() -> None:
@@ -61,7 +62,7 @@ def _ensure_builtin_registrations() -> None:
         pass
 
 
-def register_probe_implementation(name: str, probe_class: type) -> None:
+def register_probe_implementation(name: str, probe_class: type[DebugProbe]) -> None:
     """Register a probe implementation for discovery."""
     if not issubclass(probe_class, DebugProbe):
         raise ValueError("Probe class must inherit from DebugProbe")

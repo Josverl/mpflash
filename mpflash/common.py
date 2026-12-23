@@ -108,7 +108,7 @@ def udev_rules_error_message(
     try:
         import importlib.resources
 
-        rules_path = importlib.resources.files(rule_package).joinpath(rule_name)
+        rules_path = str(importlib.resources.files(rule_package).joinpath(rule_name))
     except Exception:
         rules_path = f"<installed package>/{rule_name}"
 

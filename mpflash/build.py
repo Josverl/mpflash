@@ -86,7 +86,7 @@ class BuildManager:
             return []
 
         # Find all firmware files in cache directory
-        firmware_files = []
+        firmware_files: list[Path] = []
         for pattern in ["*.dfu", "*.hex", "*.bin", "*.elf"]:
             firmware_files.extend(cache_path.glob(pattern))
 

@@ -216,6 +216,7 @@ class TestFindFirmwareForBoard:
 
         result = _find_firmware_for_board(board, "1.22.0", False)
 
+        assert result is not None
         assert result == firmware2
         assert result.firmware_file == "esp32/new.bin"
 
@@ -255,6 +256,7 @@ class TestFindFirmwareForBoard:
 
         result = _find_firmware_for_board(board, "v1.28.0", False)
 
+        assert result is not None
         assert result == firmware_bin
         assert result.firmware_file.endswith(".bin")
 

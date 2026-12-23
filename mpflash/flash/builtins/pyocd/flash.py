@@ -32,7 +32,7 @@ from .core import (
 
 # Lazy import pyOCD to handle optional dependency
 _pyocd_available = None
-_pyocd_modules = {}
+_pyocd_modules: dict[str, Any] = {}
 SUPPORTED_PYOCD_FILE_SUFFIXES = {".bin", ".hex", ".elf", ".axf"}
 _last_probe_discovery_error: Optional[str] = None
 
@@ -128,7 +128,9 @@ class PyOCDProbe(DebugProbe):
     def __init__(self, unique_id: str, description: str, pyocd_probe_obj=None):
         super().__init__(unique_id, description)
         self._pyocd_probe = pyocd_probe_obj
-        self._session = None
+        self.vendor_name = getattr(pyocd_probe_obj, "vendor_name", "Unknown") or "Unknown"
+        self.product_name = getattr(pyocd_probe_obj, "product_name", "Unknown") or "Unknown"
+        self._session: Any = None
         self._connected = False
 
     @classmethod
@@ -171,6 +173,8 @@ class PyOCDProbe(DebugProbe):
         target_type: Optional[str] = None,
         frequency: int = 4_000_000,
         connect_mode: Optional[str] = "under-reset",
+        *,
+        auto_unlock: bool = True,
     ) -> bool:
         """Connect to the pyOCD probe.
 
@@ -195,7 +199,7 @@ class PyOCDProbe(DebugProbe):
             seen.add(mode)
             attempted.append(mode)
 
-            session_options: Dict[str, Any] = {"auto_unlock": True}
+            session_options: Dict[str, Any] = {"auto_unlock": auto_unlock}
             if mode is not None:
                 session_options["connect_mode"] = mode
             if target_type:
@@ -230,15 +234,15 @@ class PyOCDProbe(DebugProbe):
                         pass
                     self._session = None
 
-        e = last_error or Exception("unknown pyOCD connection failure")
-        log.error(f"Failed to connect to pyOCD probe {self.unique_id}: {e}")
-        if sys.platform.startswith("linux") and _is_linux_usb_permission_error(str(e)):
-            raise MPFlashError(f"Cannot connect to probe {self.unique_id}.\n{_pyocd_linux_udev_message()}\nDetails: {e}")
+        error = last_error or Exception("unknown pyOCD connection failure")
+        log.error(f"Failed to connect to pyOCD probe {self.unique_id}: {error}")
+        if sys.platform.startswith("linux") and _is_linux_usb_permission_error(str(error)):
+            raise MPFlashError(f"Cannot connect to probe {self.unique_id}.\n{_pyocd_linux_udev_message()}\nDetails: {error}")
         raise MPFlashError(
             f"Cannot connect to probe {self.unique_id}. "
             f"Tried connect_mode values: {attempted}. "
             f"Ensure the target is powered and SWD/JTAG pins are connected. "
-            f"Error: {e}"
+            f"Error: {error}"
         )
 
     def disconnect(self) -> None:
@@ -387,11 +391,11 @@ class PyOCDProbe(DebugProbe):
                 pass
             raise MPFlashError(error_msg) from e
 
-    def detect_target(self) -> Optional[str]:
+    def detect_target(self, *, auto_unlock: bool = True) -> Optional[str]:
         """Detect the target type connected to the probe."""
         try:
             if not self._connected:
-                self.connect()
+                self.connect(auto_unlock=auto_unlock)
 
             if self._session and self._session.target:
                 target_name = self._session.target.part_number.lower()

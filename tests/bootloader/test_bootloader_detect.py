@@ -1,6 +1,9 @@
 from types import SimpleNamespace
+from typing import cast
 
 from mpflash.bootloader import detect
+from mpflash.flash.base import FlashBackend
+from mpflash.remote_board import MPFRemoteBoard
 
 
 class _Backend:
@@ -14,8 +17,8 @@ class _Backend:
         return self._ready
 
 
-def _mcu(port="stm32"):
-    return SimpleNamespace(port=port, board="BOARD", serialport="COM1")
+def _mcu(port="stm32") -> MPFRemoteBoard:
+    return cast(MPFRemoteBoard, SimpleNamespace(port=port, board="BOARD", serialport="COM1"))
 
 
 def test_in_bootloader_short_circuits_for_esp_ports():
@@ -29,8 +32,8 @@ def test_in_bootloader_returns_false_when_no_backend(mocker):
 
 
 def test_in_bootloader_uses_given_backend():
-    assert detect.in_bootloader(_mcu("stm32"), backend=_Backend(ready=True)) is True
-    assert detect.in_bootloader(_mcu("stm32"), backend=_Backend(ready=False)) is False
+    assert detect.in_bootloader(_mcu("stm32"), backend=cast(FlashBackend, _Backend(ready=True))) is True
+    assert detect.in_bootloader(_mcu("stm32"), backend=cast(FlashBackend, _Backend(ready=False))) is False
 
 
 def test_backend_for_port_none_when_port_missing():

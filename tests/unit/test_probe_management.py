@@ -8,6 +8,7 @@ without requiring actual hardware.
 import pytest
 from unittest.mock import Mock, patch, MagicMock, call
 from pathlib import Path
+from typing import cast
 import tempfile
 
 # Import modules under test
@@ -75,7 +76,7 @@ class TestDebugProbeRegistry:
             pass
 
         with pytest.raises(ValueError, match="must inherit from DebugProbe"):
-            register_probe_implementation("invalid", InvalidProbe)
+            register_probe_implementation("invalid", cast(type[DebugProbe], InvalidProbe))
 
     def test_auto_registration_pyocd(self):
         """Test that pyOCD probe can be registered."""

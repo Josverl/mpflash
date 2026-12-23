@@ -1,5 +1,6 @@
 import pytest
 
+from mpflash.common import Params
 from mpflash.db.models import Board
 from mpflash.mpboard_id import (
     find_known_board,
@@ -25,7 +26,7 @@ pytestmark = [pytest.mark.mpflash]
 def test_board_choices_match_full_models(port, versions, session_fx):
     boards = get_known_boards_for_port(port, versions)
     expected_choices = sorted({(f"{board.version} {board.board_id:<30} {board.description}", board.board_id) for board in boards})
-    expected_variants = {}
+    expected_variants: dict[str, str] = {}
     for board in sorted(boards, key=lambda board: board.board_id):
         expected_variants.setdefault(board.board_id, board.variant or "")
 
@@ -60,6 +61,17 @@ def test_best_matching_port(reported_port, expected_port, mocker):
     mocker.patch("mpflash.mpboard_id.known.known_ports", return_value=["nrf", "nrfx"])
 
     assert best_matching_port(reported_port) == expected_port
+
+
+def test_resolve_board_description(mocker):
+    from mpflash.mpboard_id.resolve import resolve_board_ids
+
+    mocker.patch("mpflash.mpboard_id.resolve.find_known_board", return_value=Board(board_id="RPI_PICO"))
+    params = Params(boards=["Raspberry Pi Pico"])
+
+    resolve_board_ids(params)
+
+    assert params.boards == ["RPI_PICO"]
 
 
 def test_known_versions(session_fx, mocker):

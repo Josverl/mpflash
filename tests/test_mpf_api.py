@@ -1,6 +1,5 @@
 # fmt: off
 
-from typing import Callable
 import pytest
 
 
@@ -13,7 +12,7 @@ def test_api_logging():
     from mpflash.logger import log
     from mpflash.logger import set_loglevel
 
-    assert isinstance(set_loglevel, Callable)
+    assert callable(set_loglevel)
     # fmt: on
 
 def test_api_versions():
@@ -28,11 +27,11 @@ def test_api_versions():
     from mpflash.versions import get_preview_mp_version
     from mpflash.versions import get_stable_mp_version
 
-    assert isinstance(micropython_versions, Callable)
-    assert isinstance(clean_version, Callable)
-    assert isinstance(checkedout_version, Callable)
-    assert isinstance(get_preview_mp_version, Callable)
-    assert isinstance(get_stable_mp_version, Callable)
+    assert callable(micropython_versions)
+    assert callable(clean_version)
+    assert callable(checkedout_version)
+    assert callable(get_preview_mp_version)
+    assert callable(get_stable_mp_version)
     # fmt : on
 
 def test_api_mpflash():
@@ -41,8 +40,8 @@ def test_api_mpflash():
     from mpflash.connected import list_mcus
     from mpflash.list import show_mcus
     
-    assert isinstance(list_mcus, Callable)
-    assert isinstance(show_mcus, Callable)
+    assert callable(list_mcus)
+    assert callable(show_mcus)
     # fmt : on
 
 def test_api_mpremoteboard():
@@ -75,14 +74,14 @@ def test_api_basicgit():
     from mpflash.basicgit import checkout_tag
     from mpflash.basicgit import checkout_commit
 
-    assert isinstance(clone, Callable)
-    assert isinstance(fetch, Callable)
-    assert isinstance(pull, Callable)
-    assert isinstance(get_local_tag, Callable)
-    assert isinstance(get_git_describe, Callable)
-    assert isinstance(switch_branch, Callable)
-    assert isinstance(switch_tag, Callable)
-    assert isinstance(checkout_tag, Callable)
-    assert isinstance(checkout_commit, Callable)
+    assert callable(clone)
+    assert callable(fetch)
+    assert callable(pull)
+    assert callable(get_local_tag)
+    assert callable(get_git_describe)
+    assert callable(switch_branch)
+    assert callable(switch_tag)
+    assert callable(checkout_tag)
+    assert callable(checkout_commit)
 
     # fmt : on

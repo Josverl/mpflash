@@ -81,9 +81,9 @@ class MPFRemoteBoard(_MPRemoteBoard):
         """Read board metadata with MPFlash's historical reset default."""
         super().get_mcu_info(timeout, log_errors=log_errors, resume=resume)
 
-    def get_board_info_toml(self, timeout: int = DEFAULT_TIMEOUT) -> None:
+    def get_board_info_toml(self, timeout: int = DEFAULT_TIMEOUT, *, resume: bool | None = False) -> None:
         """Read optional board metadata with MPFlash's historical reset default."""
-        super().get_board_info_toml(timeout, resume=False)
+        super().get_board_info_toml(timeout, resume=resume)
 
     @retry(stop=stop_after_attempt(RETRIES), wait=wait_fixed(1))
     def mip_install(self, name: str) -> bool:

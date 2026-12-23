@@ -68,4 +68,4 @@ def set_metadata_value(name: str, value: str):
 
 def delete_metadata_value(name: str) -> None:
     """Delete a metadata value if it exists."""
-    Metadata.delete().where(Metadata.name == name).execute()
+    Metadata.delete().where(Metadata.name == name).execute()  # type: ignore[misc]

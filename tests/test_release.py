@@ -2,6 +2,7 @@ import io
 import json
 import subprocess
 import sys
+from email.message import Message
 from pathlib import Path
 from urllib.error import HTTPError
 from zipfile import ZipFile
@@ -54,7 +55,7 @@ def test_mpflash_release_reports_unpublished_board_package(tmp_path, monkeypatch
     make_wheel(tmp_path, "mpflash", "2.0.0", ("mpremoteboard>=1.2",))
 
     def missing_package(*args, **kwargs):
-        raise HTTPError("https://pypi.org/pypi/mpremoteboard/json", 404, "Not Found", {}, None)
+        raise HTTPError("https://pypi.org/pypi/mpremoteboard/json", 404, "Not Found", Message(), None)
 
     monkeypatch.setattr(verify_release, "urlopen", missing_package)
     with pytest.raises(ValueError, match="release it before mpflash"):

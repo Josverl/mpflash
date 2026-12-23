@@ -136,6 +136,22 @@ pythonVersion = "3.10"
 pythonPlatform = "All"
 typeCheckingMode = "basic" 
 
+[tool.mypy]
+python_version = "3.10"
+files = ["mpflash", "tests", "packages/mpremoteboard/src", "packages/mpremoteboard/tests"]
+mypy_path = ["$MYPY_CONFIG_FILE_DIR/packages/mpremoteboard/src", "$MYPY_CONFIG_FILE_DIR"]
+explicit_package_bases = true
+check_untyped_defs = true
+exclude = ["^mpflash/vendor/"]
+
+[[tool.mypy.overrides]]
+module = ["blkinfo.*", "diskcache.*", "esptool.*", "jsons.*", "pyocd.*", "win32com.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["mpflash.vendor.*"]
+follow_imports = "skip"
+
 ############################################################
 #                  PYTEST                                  #
 ############################################################
@@ -315,8 +331,14 @@ mpremoteboard = { workspace = true }
 dev = [
     "keyring>=25.7.0",
     # filelock's security fixes require Python 3.11; run pre-commit separately on Python 3.10.
+    "mypy>=2.5.0",
     "pre-commit>=4.6.2 ; python_full_version >= '3.11'",
+    "pyright>=1.1.414",
     "pytest>=8.4.1",
     "pytest-mock>=3.15.0",
     "ruff>=0.17.6",
+    "types-peewee>=4.5.3.20261217",
+    "types-psutil>=7.2.2.20261223",
+    "types-pyserial>=3.5.0.20261223",
+    "types-requests>=2.33.0.20261030",
 ]

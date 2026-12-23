@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import os
 import time
-from typing import Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 from mpflash.common import BootloaderMethod
 from mpflash.flash.base import FlashBackend
@@ -105,7 +105,7 @@ class EsptoolBackend(FlashBackend):
 
         # Pull only the keys the esp backend understands from options to avoid
         # smuggling unrelated kwargs through.
-        passthrough = {
+        passthrough: dict[str, Any] = {
             k: ctx.options[k]
             for k in (
                 "flash_mode",

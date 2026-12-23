@@ -2,6 +2,8 @@
 CLI commands for pyOCD debug probe management and information.
 """
 
+from typing import Any
+
 import rich_click as click
 from rich.console import Console
 from rich.table import Table
@@ -86,7 +88,7 @@ def cli_list_probes(detect_targets: bool) -> int:
 
             if detect_targets:
                 try:
-                    detected = probe.detect_target_type()
+                    detected = probe.detect_target(auto_unlock=False)
                     if detected:
                         target_type = detected
                         status = "Target Detected"
@@ -95,6 +97,8 @@ def cli_list_probes(detect_targets: bool) -> int:
                 except Exception as e:
                     target_type = "Detection Failed"
                     status = f"Error: {str(e)[:30]}..."
+                finally:
+                    probe.disconnect()
             else:
                 status = "Not Checked"
 
@@ -126,7 +130,7 @@ def cli_pyocd_info() -> int:
     This command shows the current pyOCD status, available debug probes,
     and information about target support for SWD/JTAG programming.
     """
-    info = pyocd_info() if PYOCD_AVAILABLE else {"available": False}
+    info: dict[str, Any] = pyocd_info() if PYOCD_AVAILABLE else {"available": False}
 
     # PyOCD Installation Status
     console.print("[bold blue]PyOCD Installation Status[/bold blue]")

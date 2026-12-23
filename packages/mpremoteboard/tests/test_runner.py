@@ -86,11 +86,7 @@ def test_stream_eof_does_not_kill_running_child():
 
 
 def test_inherited_pipe_descendant_does_not_block_timeout_cleanup():
-    code = (
-        "import subprocess, sys; "
-        "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(2)']); "
-        "import time; time.sleep(0.2)"
-    )
+    code = "import subprocess, sys; subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(2)']); import time; time.sleep(0.2)"
     started = time.monotonic()
     with pytest.raises(TimeoutError):
         run(_python(code), timeout=0.1)

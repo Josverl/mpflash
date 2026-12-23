@@ -22,7 +22,7 @@ def test_s3_detaches_usb_before_bootloader(mocker, monkeypatch, cpu):
     cmd = mcu.run_command.call_args.args[0]
     assert cmd[:2] == ["exec", "--no-follow"]
     assert mcu.run_command.call_args.kwargs["resume"] is False
-    events = []
+    events: list[tuple[str, object] | str] = []
     usb = SimpleNamespace(BUILTIN_DEFAULT=1, active=lambda value: events.append(("usb", value)))
     machine = SimpleNamespace(USBDevice=lambda: usb, bootloader=lambda: events.append("bootloader"))
     monkeypatch.setitem(sys.modules, "machine", machine)

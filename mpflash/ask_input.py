@@ -12,7 +12,7 @@ from the variant part of ``board_id = board[-variant]``.
 """
 
 from collections.abc import Iterator
-from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Tuple, Union
+from typing import TYPE_CHECKING, Dict, List, NoReturn, Optional, Sequence, Tuple, TypeVar, Union
 
 from loguru import logger as log
 
@@ -25,6 +25,8 @@ from .versions import clean_version, micropython_versions
 
 if TYPE_CHECKING:
     from prompt_toolkit.completion import Completer
+
+_ParamsT = TypeVar("_ParamsT", bound=ParamType)
 
 # ---------------------------------------------------------------------------
 # High-contrast questionary style
@@ -159,12 +161,12 @@ def _ask_select(
 
 
 def ask_missing_params(
-    params: ParamType,
+    params: _ParamsT,
     *,
     ask_board: bool = True,
     ask_for_port: bool = False,
     use_existing_port: bool = False,
-) -> ParamType:
+) -> _ParamsT | list[NoReturn]:
     """
     Asks the user for parameters not supplied on the command line and returns updated params.
 
@@ -208,7 +210,7 @@ def ask_missing_params(
         if needs_serial:
             serial = ask_serialport(multi_select=False, bluetooth=False)
             if serial is None:
-                return []  # type: ignore
+                return []
             answers["serial"] = serial
         else:
             answers["serial"] = params.serial
@@ -221,7 +223,7 @@ def ask_missing_params(
             serial=str(answers.get("serial", "")),
         )
         if versions is None:
-            return []  # type: ignore
+            return []
         answers["versions"] = versions
     else:
         answers["versions"] = params.versions  # type: ignore
@@ -230,7 +232,7 @@ def ask_missing_params(
     if needs_port and not needs_board:
         port = ask_mp_port(action=action)
         if not port:
-            return []  # type: ignore
+            return []
         answers["port"] = port
 
     # Port, board(s), and variant
@@ -243,7 +245,7 @@ def ask_missing_params(
             selected_port=selected_port,
         )
         if port is None or boards is None:
-            return []  # type: ignore
+            return []
         answers["port"] = port
         answers["boards"] = boards
         if isinstance(params, FlashParams):
@@ -276,7 +278,10 @@ def ask_missing_params(
             params.versions.append(answers["versions"])
 
     if "variant" in answers and isinstance(params, FlashParams):
-        params.variant = answers["variant"]
+        variant_answer = answers["variant"]
+        if not isinstance(variant_answer, str):
+            raise ValueError(f"Unexpected type for answers['variant']: {type(variant_answer)}")
+        params.variant = variant_answer
 
     # remove duplicates
     params.ports = list(set(params.ports))
@@ -403,7 +408,7 @@ def ask_port_board_variant(
     _console = Console()
 
     # --- Port -----------------------------------------------------------
-    port = selected_port
+    port: str | None = selected_port
     if not port:
         ports = known_ports()
         if not ports:
@@ -480,16 +485,17 @@ def ask_port_board_variant(
             full_id = variants[0]
         else:
             while True:
-                full_id = _ask_with_completion(
+                selected_variant = _ask_with_completion(
                     f"Variant to {action}?",
                     variants,
                     default=variants[0],
                 )
-                if not full_id:
+                if not selected_variant:
                     return port, None, None
-                if full_id in variants:
+                if selected_variant in variants:
+                    full_id = selected_variant
                     break
-                _console.print(f"[red]Unknown variant {full_id!r}.[/red]")
+                _console.print(f"[red]Unknown variant {selected_variant!r}.[/red]")
 
         if notice := _board_availability_notice(
             full_id,

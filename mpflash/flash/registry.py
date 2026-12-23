@@ -62,7 +62,7 @@ def discover_entry_points() -> None:
     _entry_points_loaded = True
 
     try:
-        from importlib.metadata import entry_points
+        from importlib.metadata import EntryPoints, entry_points
     except ImportError:  # pragma: no cover - Python <3.10 not supported
         return
 
@@ -70,7 +70,7 @@ def discover_entry_points() -> None:
         eps = entry_points(group="mpflash.flash_plugins")
     except TypeError:
         # Older importlib.metadata API — returns a dict-like.
-        eps = entry_points().get("mpflash.flash_plugins", [])  # type: ignore[assignment]
+        eps = entry_points().get("mpflash.flash_plugins", EntryPoints())  # type: ignore[assignment]
 
     for ep in eps:
         try:

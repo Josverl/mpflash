@@ -11,7 +11,7 @@ import sys
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Dict, List, Optional, Protocol, Tuple
+from typing import Dict, List, Optional, Protocol, Tuple, TypedDict
 
 from mpflash.errors import MPFlashError
 from mpflash.logger import log
@@ -21,7 +21,16 @@ from mpflash.remote_board import MPFRemoteBoard
 # Known Dependency Issues
 # =============================================================================
 
-KNOWN_DEPENDENCY_ISSUES = {
+
+class _DependencyIssue(TypedDict):
+    python_versions: list[str]
+    affected_package: str
+    root_cause: str
+    affected_by: list[str]
+    workaround: str
+
+
+KNOWN_DEPENDENCY_ISSUES: dict[str, _DependencyIssue] = {
     # "python_3_14_libusb": {
     #     "python_versions": ["3.14"],
     #     "affected_package": "libusb-package",
@@ -157,7 +166,7 @@ def _check_libusb_windows() -> None:
 
 # Lazy import for pyOCD to handle optional dependency
 _pyocd_available = None
-_pyocd_modules = {}
+_pyocd_modules: dict[str, str] = {}
 
 
 def _ensure_pyocd():
@@ -204,6 +213,7 @@ def is_pyocd_available() -> bool:
 # =============================================================================
 # MCU Information Parsing
 # =============================================================================
+
 
 class _MCUInfo(Protocol):
     @property
@@ -599,7 +609,7 @@ def auto_install_pack_for_target(chip_family: str) -> bool:
 # =============================================================================
 
 # Simple cache to avoid redundant target detection for the same board
-_target_cache = {}
+_target_cache: dict[str, str | None] = {}
 
 
 def detect_pyocd_target(mcu: _MCUInfo, auto_install_packs: bool = True) -> Optional[str]:

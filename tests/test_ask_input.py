@@ -1,4 +1,5 @@
 from unittest.mock import MagicMock, Mock
+from typing import Any
 
 import mpflash.ask_input
 import pytest
@@ -166,7 +167,7 @@ def test_ask_missing_params_no_interactivity(mocker: MockerFixture):
     # mocker.patch.dict("os.environ", {"GITHUB_ACTIONS": "false"})
     mocker.patch("mpflash.ask_input.config._interactive", False)
 
-    input = {
+    input: dict[str, Any] = {
         "versions": ["?"],
         "boards": ["?"],
         "clean": True,
@@ -339,6 +340,7 @@ def test_ask_missing_params_with_interactivity(
     check: dict,
     mocker: MockerFixture,
 ):
+    params: DownloadParams | FlashParams
     if download:
         params = DownloadParams(**input)
     else:

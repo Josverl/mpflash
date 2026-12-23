@@ -89,7 +89,7 @@ def flash_stm32_dfu(
         return None
 
     backend = dfu_init()
-    kwargs = {"idVendor": 0x0483, "idProduct": 0xDF11}
+    kwargs: dict[str, object] = {"idVendor": 0x0483, "idProduct": 0xDF11}
     if backend is not None:
         kwargs["backend"] = backend
 

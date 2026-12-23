@@ -16,8 +16,9 @@ mpflash/
 ├── flash/            # Board flashing implementations
 ├── bootloader/       # Bootloader activation methods
 ├── mpboard_id/       # Board identification utilities
-├── mpremoteboard/    # Remote board communication
+├── remote_board.py   # MPFlash-specific remote board integration
 └── vendor/           # Third-party code integrations
+packages/mpremoteboard/  # Standalone remote board communication package
 ```
 
 ### Key Modules
@@ -175,6 +176,21 @@ Run the same check locally:
 ```bash
 uv run --locked ruff format --check --force-exclude mpflash tests
 ```
+
+### Type Checking
+
+Run both configured workspace checkers:
+
+```bash
+uv run --locked pyright
+uv run --locked mypy
+```
+
+They cover MPFlash, its tests, and the standalone `mpremoteboard` package and
+tests. Mypy checks unannotated function bodies, skips vendored code, and ignores
+missing type information for the specific untyped dependencies listed in
+`pyproject.toml`. MicroPython-only imports in device scripts are not available
+to the host Python checker.
 
 ### Environment Variables
 

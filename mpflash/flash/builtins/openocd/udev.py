@@ -40,7 +40,7 @@ def offer_install() -> bool:
     """
     if not RULES_FILE.is_file() or not _can_prompt():
         return False
-    if os.geteuid() != 0 and not shutil.which("sudo"):
+    if not hasattr(os, "geteuid") or (os.geteuid() != 0 and not shutil.which("sudo")):
         return False
 
     import click

@@ -5,7 +5,9 @@ Contains sample target data, MCU descriptions, and command outputs
 that mimic real pyOCD behavior for testing without hardware dependencies.
 """
 
-from typing import Dict, List, Any
+from typing import Dict, List, Any, TypedDict, cast
+
+from mpflash.remote_board import MPFRemoteBoard
 
 # Sample MCU descriptions from sys.implementation._machine
 SAMPLE_MCU_DESCRIPTIONS = {
@@ -78,8 +80,17 @@ STM32H503RB         STMicroelectronics   Keil.STM32H5xx_DFP             false
     "command_not_found": "pyocd: command not found\n",
 }
 
+
+class _MockProbeData(TypedDict):
+    unique_id: str
+    description: str
+    vendor_name: str
+    product_name: str
+    target_type: str | None
+
+
 # Mock probe data
-MOCK_PROBES = [
+MOCK_PROBES: list[_MockProbeData] = [
     {
         "unique_id": "066CFF505750827567154312",
         "description": "ST-Link v3",
@@ -129,7 +140,7 @@ class MockMCU:
         self.arch = ""
         self.sys_platform = port
         self.connected = True
-        self.toml = {}
+        self.toml: dict[str, Any] = {}
 
     def get_mcu_info(self, *args, **kwargs):  # pragma: no cover - test stub
         """No-op stub; tests pre-populate attributes."""
@@ -146,7 +157,7 @@ class MockMCU:
         return None
 
 
-MOCK_MCUS = {
+_MOCK_MCUS = {
     "stm32wb55": MockMCU("NUCLEO_WB55", "STM32WB55RGV6", "NUCLEO-WB55 with STM32WB55RGV6", "stm32"),
     "stm32f429": MockMCU("NUCLEO_F429ZI", "STM32F429ZI", "NUCLEO-F429ZI with STM32F429ZI", "stm32"),
     "stm32h563": MockMCU("NUCLEO_H563ZI", "STM32H563ZI", "NUCLEO-H563ZI with STM32H563ZI", "stm32"),
@@ -156,6 +167,7 @@ MOCK_MCUS = {
     "esp32": MockMCU("ESP32_DEV", "ESP32", "ESP32-DevKitC with ESP32-WROOM-32", "esp32"),
     "malformed": MockMCU("UNKNOWN", "UNKNOWN", "Invalid Format", "unknown"),
 }
+MOCK_MCUS = {name: cast(MPFRemoteBoard, mcu) for name, mcu in _MOCK_MCUS.items()}
 
 # Error scenarios for testing
 ERROR_SCENARIOS = {

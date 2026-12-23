@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import List
+from typing import List, Literal
 
 from loguru import logger as log
 from rich.progress import track
@@ -96,8 +96,8 @@ def dismount_uf2_linux():
     glb_dismount_me = []
 
 
-def wait_for_UF2_linux(board_id: str, s_max: int = 10):
-    destination = ""
+def wait_for_UF2_linux(board_id: str, s_max: int = 10) -> Path | Literal[""]:
+    destination: Path | Literal[""] = ""
     wait = 10
     uf2_drives = []
     # while not destination and wait > 0:

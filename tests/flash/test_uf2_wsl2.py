@@ -62,4 +62,4 @@ def test_wait_for_uf2_wsl2_ignores_mount_probe_errors(mocker):
 
 
 def test_dismount_uf2_wsl2_is_noop():
-    assert wsl2.dismount_uf2_wsl2() is None
+    wsl2.dismount_uf2_wsl2()

@@ -1,4 +1,5 @@
 import hashlib
+from collections.abc import Sequence
 from pathlib import Path
 from typing import List, Optional, Tuple
 
@@ -82,7 +83,7 @@ def boardlist_from_repo(
     return longlist
 
 
-def create_zip_file(longlist: BoardList, zip_file: Path) -> str:
+def create_zip_file(longlist: Sequence[tuple[str, ...]], zip_file: Path) -> str:
     """Create a ZIP file containing the CSV data without external deps.
 
     Uses the standard library csv module to minimize dependencies while

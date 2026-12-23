@@ -215,7 +215,7 @@ def switch_tag(tag: Union[str, Path], repo: Optional[Union[Path, str]] = None) -
     returns None
     """
 
-    cmd = ["git", "switch", "--detach", tag, "--quiet", "--force"]
+    cmd = ["git", "switch", "--detach", str(tag), "--quiet", "--force"]
     result = _run_local_git(cmd, repo=repo, expect_stderr=True)
     if not result:
         return False
