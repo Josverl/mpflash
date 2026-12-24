@@ -11,20 +11,22 @@ A Rich tree is printed before the board prompt to show the hierarchy visually.
 from the variant part of ``board_id = board[-variant]``.
 """
 
-from collections.abc import Iterator
-from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Tuple, Union
+from collections.abc import Iterator, Sequence
+from typing import TYPE_CHECKING, NoReturn, TypeVar
 
 from loguru import logger as log
+from mpremoteboard import MPRemoteBoard
 
 from .common import DownloadParams, FlashParams, ParamType
 from .config import config
 from .mpboard_id import known_board_variants_dict, known_ports, known_stored_boards
 from .mpboard_id.known import known_versions
-from .mpremoteboard import MPRemoteBoard
 from .versions import clean_version, micropython_versions
 
 if TYPE_CHECKING:
     from prompt_toolkit.completion import Completer
+
+_ParamsT = TypeVar("_ParamsT", bound=ParamType)
 
 # ---------------------------------------------------------------------------
 # High-contrast questionary style
@@ -107,9 +109,9 @@ def _make_completer(choices: list[str], meta: dict[str, str] | None = None) -> "
 def _ask_with_completion(
     prompt: str,
     completion,
-    meta: Optional[Dict[str, str]] = None,
+    meta: dict[str, str] | None = None,
     default: str = "",
-) -> Optional[str]:
+) -> str | None:
     """Ask for input with tab-completion using questionary."""
     import questionary
 
@@ -139,11 +141,11 @@ def _ask_with_completion(
 
 
 def _ask_select(
-    options: List[str],
+    options: list[str],
     *,
     prompt: str,
     multi_select: bool,
-) -> Optional[Union[str, List[str]]]:
+) -> str | list[str] | None:
     """Select from a list using questionary (single or multi-select)."""
     import questionary
 
@@ -159,12 +161,12 @@ def _ask_select(
 
 
 def ask_missing_params(
-    params: ParamType,
+    params: _ParamsT,
     *,
     ask_board: bool = True,
     ask_for_port: bool = False,
     use_existing_port: bool = False,
-) -> ParamType:
+) -> _ParamsT | list[NoReturn]:
     """
     Asks the user for parameters not supplied on the command line and returns updated params.
 
@@ -201,14 +203,14 @@ def ask_missing_params(
 
     Console().print("[dim]Type to filter, Tab to complete, Enter confirms[/dim]")
 
-    answers: Dict[str, Union[str, List]] = {"action": action}
+    answers: dict[str, str | list] = {"action": action}
 
     # Serial port (flash mode only)
     if not multi_select:
         if needs_serial:
             serial = ask_serialport(multi_select=False, bluetooth=False)
             if serial is None:
-                return []  # type: ignore
+                return []
             answers["serial"] = serial
         else:
             answers["serial"] = params.serial
@@ -221,7 +223,7 @@ def ask_missing_params(
             serial=str(answers.get("serial", "")),
         )
         if versions is None:
-            return []  # type: ignore
+            return []
         answers["versions"] = versions
     else:
         answers["versions"] = params.versions  # type: ignore
@@ -230,7 +232,7 @@ def ask_missing_params(
     if needs_port and not needs_board:
         port = ask_mp_port(action=action)
         if not port:
-            return []  # type: ignore
+            return []
         answers["port"] = port
 
     # Port, board(s), and variant
@@ -243,7 +245,7 @@ def ask_missing_params(
             selected_port=selected_port,
         )
         if port is None or boards is None:
-            return []  # type: ignore
+            return []
         answers["port"] = port
         answers["boards"] = boards
         if isinstance(params, FlashParams):
@@ -276,7 +278,10 @@ def ask_missing_params(
             params.versions.append(answers["versions"])
 
     if "variant" in answers and isinstance(params, FlashParams):
-        params.variant = answers["variant"]
+        variant_answer = answers["variant"]
+        if not isinstance(variant_answer, str):
+            raise ValueError(f"Unexpected type for answers['variant']: {type(variant_answer)}")
+        params.variant = variant_answer
 
     # remove duplicates
     params.ports = list(set(params.ports))
@@ -287,7 +292,7 @@ def ask_missing_params(
     return params
 
 
-def filter_matching_boards(answers: dict) -> Sequence[Tuple[str, str]]:
+def filter_matching_boards(answers: dict) -> Sequence[tuple[str, str]]:
     """
     Filters the known boards based on the selected versions and returns the filtered boards.
     If no boards are found for the requested version(s), falls back to previous stable/preview versions.
@@ -353,7 +358,7 @@ def filter_matching_boards(answers: dict) -> Sequence[Tuple[str, str]]:
 def _board_availability_notice(
     board_id: str,
     port: str,
-    requested_versions: List[str],
+    requested_versions: list[str],
 ) -> str:
     """Return a notice when a board is unavailable for selected releases."""
     if not requested_versions:
@@ -374,7 +379,7 @@ def ask_port_board_variant(
     action: str,
     answers: dict,
     selected_port: str = "",
-) -> Tuple[Optional[str], Optional[List[str]], Optional[str]]:
+) -> tuple[str | None, list[str] | None, str | None]:
     """
     Ask for MicroPython port, board (with variant), interactively.
 
@@ -403,7 +408,7 @@ def ask_port_board_variant(
     _console = Console()
 
     # --- Port -----------------------------------------------------------
-    port = selected_port
+    port: str | None = selected_port
     if not port:
         ports = known_ports()
         if not ports:
@@ -438,7 +443,7 @@ def ask_port_board_variant(
     boards_message = f"{port.upper()} board to {action}?"
 
     # Build a mapping from base board name -> list of full board_ids (with variants)
-    base_to_variants: Dict[str, List[str]] = {}
+    base_to_variants: dict[str, list[str]] = {}
     for board_id in boards_dict:
         base, _ = _split_board_variant(board_id)
         base_to_variants.setdefault(base, []).append(board_id)
@@ -480,16 +485,17 @@ def ask_port_board_variant(
             full_id = variants[0]
         else:
             while True:
-                full_id = _ask_with_completion(
+                selected_variant = _ask_with_completion(
                     f"Variant to {action}?",
                     variants,
                     default=variants[0],
                 )
-                if not full_id:
+                if not selected_variant:
                     return port, None, None
-                if full_id in variants:
+                if selected_variant in variants:
+                    full_id = selected_variant
                     break
-                _console.print(f"[red]Unknown variant {full_id!r}.[/red]")
+                _console.print(f"[red]Unknown variant {selected_variant!r}.[/red]")
 
         if notice := _board_availability_notice(
             full_id,
@@ -506,7 +512,7 @@ def ask_port_board(
     multi_select: bool,
     action: str,
     answers: dict,
-) -> Tuple[Optional[str], Optional[List[str]]]:
+) -> tuple[str | None, list[str] | None]:
     """
     Ask for port and board(s) without variant.
 
@@ -529,7 +535,7 @@ def ask_mp_version(
     multi_select: bool,
     action: str,
     serial: str = "",
-) -> Optional[Union[str, List[str]]]:
+) -> str | list[str] | None:
     """
     Ask for firmware version(s) interactively using questionary.
 
@@ -550,7 +556,7 @@ def ask_mp_version(
 
     _console = Console()
 
-    mp_versions: List[str] = micropython_versions()
+    mp_versions: list[str] = micropython_versions()
     mp_versions.reverse()  # newest first
     available_versions = set(known_versions("stm32")) if any("preview" not in v for v in mp_versions) else set()
     mp_versions = [v for v in mp_versions if "preview" in v or clean_version(v) in available_versions]
@@ -581,7 +587,7 @@ def ask_serialport(
     *,
     multi_select: bool = False,
     bluetooth: bool = False,
-) -> Optional[str]:
+) -> str | None:
     """
     Ask for serial port selection using richui tab-completion from a list.
 
@@ -594,7 +600,6 @@ def ask_serialport(
         ``None`` if the user cancelled.
     """
     from rich.console import Console
-    from rich.tree import Tree
 
     _console = Console()
     detected_comports = MPRemoteBoard.connected_comports(
@@ -611,7 +616,7 @@ def ask_serialport(
     return result if result else None
 
 
-def ask_mp_port(*, action: str) -> Optional[str]:
+def ask_mp_port(*, action: str) -> str | None:
     """Ask for MicroPython port using tab-completion."""
     ports = known_ports()
     if not ports:
@@ -631,12 +636,12 @@ def ask_mp_port(*, action: str) -> Optional[str]:
 # ---------------------------------------------------------------------------
 
 
-def _port_meta(ports: Sequence[str] | None = None) -> Dict[str, str]:
+def _port_meta(ports: Sequence[str] | None = None) -> dict[str, str]:
     """Build port support hints, reusing an existing port list when supplied."""
     from .common import PORT_FWTYPES, SA_PORTS
     from .mpboard_id import known_ports
 
-    meta: Dict[str, str] = {}
+    meta: dict[str, str] = {}
     for port in PORT_FWTYPES:
         exts = ", ".join(PORT_FWTYPES[port])
         meta[port] = f"flash ({exts})"
@@ -651,9 +656,9 @@ def _port_meta(ports: Sequence[str] | None = None) -> Dict[str, str]:
     return meta
 
 
-def _resolve_versions(versions: List[str]) -> List[str]:
+def _resolve_versions(versions: list[str]) -> list[str]:
     """Resolve symbolic version names (``stable``, ``preview``) to actual version strings."""
-    resolved: List[str] = []
+    resolved: list[str] = []
     for v in versions:
         if v == "stable":
             resolved.append(micropython_versions()[-2])
@@ -664,7 +669,7 @@ def _resolve_versions(versions: List[str]) -> List[str]:
     return resolved
 
 
-def _split_board_variant(board_id: str) -> Tuple[str, str]:
+def _split_board_variant(board_id: str) -> tuple[str, str]:
     """
     Split a ``board[-variant]`` identifier into ``(base_board, variant)``.
 
@@ -695,7 +700,7 @@ def _print_board_tree(port: str, boards_dict: dict, console) -> None:
     from rich.tree import Tree
 
     # Group boards by base name
-    groups: Dict[str, List[Tuple[str, str]]] = {}
+    groups: dict[str, list[tuple[str, str]]] = {}
     for board_id, variant in boards_dict.items():
         base, var = _split_board_variant(board_id)
         groups.setdefault(base, []).append((board_id, var))

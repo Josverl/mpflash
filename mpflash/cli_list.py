@@ -1,5 +1,4 @@
 import json
-from typing import List
 
 import rich_click as click
 
@@ -68,7 +67,7 @@ from .logger import make_quiet
     show_default=True,
     help="""Reset the board after listing.""",
 )
-def cli_list_mcus(serial: List[str], ignore: List[str], bluetooth: bool, as_json: bool, progress: bool = True, reset: bool = True) -> int:
+def cli_list_mcus(serial: list[str], ignore: list[str], bluetooth: bool, as_json: bool, progress: bool = True, reset: bool = True) -> int:
     """List the connected MCU boards, and output in a nice table or json."""
     from .connected import list_mcus
     from .list import show_mcus

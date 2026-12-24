@@ -232,7 +232,7 @@ Dataclass representing a single board-firmware flashing task.
 ```python
 @dataclass
 class FlashTask:
-    board: MPRemoteBoard
+    board: MPFRemoteBoard
     firmware: Optional[Firmware]
 ```
 
@@ -277,7 +277,7 @@ High-level API for creating worklists. Automatically selects the appropriate app
 def create_worklist(
     version: str,
     *,
-    connected_comports: Optional[List[MPRemoteBoard]] = None,
+    connected_comports: Optional[List[MPFRemoteBoard]] = None,
     serial_ports: Optional[List[str]] = None,
     board_id: Optional[str] = None,
     include_ports: Optional[List[str]] = None,
@@ -303,7 +303,7 @@ def create_worklist(
 **Auto-detection:**
 ```python
 def create_auto_worklist(
-    connected_comports: List[MPRemoteBoard], 
+    connected_comports: List[MPFRemoteBoard],
     config: WorklistConfig
 ) -> List[FlashTask]
 ```
@@ -319,7 +319,7 @@ def create_manual_worklist(
 **Filtered boards:**
 ```python
 def create_filtered_worklist(
-    connected_comports: List[MPRemoteBoard], 
+    connected_comports: List[MPFRemoteBoard],
     config: WorklistConfig
 ) -> List[FlashTask]
 ```

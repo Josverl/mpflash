@@ -9,12 +9,12 @@ import pytest
 from esptool.targets import CHIP_DEFS
 
 from mpflash.bootloader.builtins.mpy import enter_bootloader_mpy
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 
 @pytest.mark.parametrize("cpu", ["ESP32S3", "ESP32-S3", "ESP32-S3R8"])
 def test_s3_detaches_usb_before_bootloader(mocker, monkeypatch, cpu):
-    mcu = mocker.Mock(spec=MPRemoteBoard, cpu=cpu, vid=0x303A, pid=0x4001, serialport="COM17")
+    mcu = mocker.Mock(spec=MPFRemoteBoard, cpu=cpu, vid=0x303A, pid=0x4001, serialport="COM17")
     mcu.run_command = mocker.Mock(return_value=(0, []))
 
     assert enter_bootloader_mpy(mcu)
@@ -22,7 +22,7 @@ def test_s3_detaches_usb_before_bootloader(mocker, monkeypatch, cpu):
     cmd = mcu.run_command.call_args.args[0]
     assert cmd[:2] == ["exec", "--no-follow"]
     assert mcu.run_command.call_args.kwargs["resume"] is False
-    events = []
+    events: list[tuple[str, object] | str] = []
     usb = SimpleNamespace(BUILTIN_DEFAULT=1, active=lambda value: events.append(("usb", value)))
     machine = SimpleNamespace(USBDevice=lambda: usb, bootloader=lambda: events.append("bootloader"))
     monkeypatch.setitem(sys.modules, "machine", machine)
@@ -34,7 +34,7 @@ def test_s3_detaches_usb_before_bootloader(mocker, monkeypatch, cpu):
 
 
 def test_s3_detach_command_failure_is_not_success(mocker):
-    mcu = mocker.Mock(spec=MPRemoteBoard, cpu="ESP32S3", vid=0x303A, pid=0x4001, serialport="COM17")
+    mcu = mocker.Mock(spec=MPFRemoteBoard, cpu="ESP32S3", vid=0x303A, pid=0x4001, serialport="COM17")
     mcu.run_command = mocker.Mock(return_value=(1, ["AttributeError: USBDevice"]))
 
     assert enter_bootloader_mpy(mcu) is False
@@ -56,7 +56,7 @@ def test_s3_detach_command_failure_is_not_success(mocker):
     ],
 )
 def test_other_transports_keep_standard_bootloader_command(mocker, cpu, vid, pid):
-    mcu = mocker.Mock(spec=MPRemoteBoard, cpu=cpu, vid=vid, pid=pid, serialport="COM17")
+    mcu = mocker.Mock(spec=MPFRemoteBoard, cpu=cpu, vid=vid, pid=pid, serialport="COM17")
     mcu.run_command = mocker.Mock()
 
     assert enter_bootloader_mpy(mcu)

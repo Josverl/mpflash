@@ -4,8 +4,6 @@ Runs the on-device format script via ``mpremote`` on each selected board,
 recreating an empty filesystem of the same type without flashing new firmware.
 """
 
-from typing import List
-
 import rich_click as click
 
 from .cli_group import cli
@@ -60,8 +58,8 @@ from .logger import log
 @click.pass_context
 def cli_format_board(
     ctx: click.Context,
-    serial: List[str],
-    ignore: List[str],
+    serial: list[str],
+    ignore: list[str],
     bluetooth: bool,
     assume_yes: bool,
 ) -> int:

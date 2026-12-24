@@ -1,23 +1,21 @@
-"""
-Module to run mpremote commands, and retry on failure or timeout
-"""
+"""Core API for discovering and controlling MicroPython boards."""
 
 import ast
 import contextlib
+import logging
 import os
 import re
 import sys
+import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import List, Optional, Union
+from typing import Any, ClassVar, Protocol, TypeVar
 
 import serial.tools.list_ports
-from mpflash.errors import MPFlashError
-from mpflash.logger import log
-from mpflash.mpboard_id.board_id import find_board_id_by_description
-from mpflash.mpboard_id.known import best_matching_port
-from mpflash.mpremoteboard.runner import run
-from tenacity import retry, stop_after_attempt, wait_fixed
+
+from .errors import MPRemoteBoardError
+from .runner import run
 
 if sys.version_info >= (3, 11):
     import tomllib  # type: ignore
@@ -26,20 +24,41 @@ else:
 
 import tomli_w
 
+log = logging.getLogger(__name__)
+
 ###############################################################################################
 HERE = Path(__file__).parent
 
 OK = 0
 ERROR = -1
-RETRIES = 3
-ON_WSL2 = bool(sys.platform == "linux" and Path("/proc/version").exists() and "microsoft" in Path("/proc/version").read_text().lower())
+ON_WSL2: bool = (sys.platform == "linux" and Path("/proc/version").exists() and "microsoft" in Path("/proc/version").read_text().lower())
 
 DEFAULT_TIMEOUT = 4 if ON_WSL2 else 2
+_T = TypeVar("_T")
 ###############################################################################################
 
 
+class _BoardLogger(Protocol):
+    def debug(self, message: Any, /) -> None: ...
+
+    def info(self, message: Any, /) -> None: ...
+
+    def warning(self, message: Any, /) -> None: ...
+
+    def error(self, message: Any, /) -> None: ...
+
+
 class MPRemoteBoard:
-    """Class to run mpremote commands"""
+    """Raw MicroPython board connection and metadata API.
+
+    Subclasses can configure ``retry_policies`` with operation names mapped to
+    ``(attempts, delay_seconds)`` pairs, and override the package-neutral
+    resolution and restart hooks.
+    """
+
+    _logger: ClassVar[_BoardLogger] = log
+    retry_policies: ClassVar[dict[str, tuple[int, float]]] = {}
+    _restart_probe_exceptions: ClassVar[tuple[type[BaseException], ...]] = (ConnectionError, MPRemoteBoardError)
 
     def __init__(self, serialport: str = "", update: bool = False, *, location: str = ""):
         """
@@ -49,13 +68,14 @@ class MPRemoteBoard:
         - serialport (str): The serial port to connect to. Default is an empty string.
         - update (bool): Whether to update the MCU information. Default is False.
         """
+        self._log = self._logger
         self._board_id = ""
 
         self.serialport: str = serialport
-        self.firmware = {}
+        self.firmware: dict[str, Any] = {}
 
         self.connected = False
-        self.path: Optional[Path] = None
+        self.path: Path | None = None
         self.family = "unknown"
         self.description = ""
         self.version = ""
@@ -65,19 +85,18 @@ class MPRemoteBoard:
         self.arch = ""
         self.mpy = ""
         self.build = ""
+        self.softdevice = ""
         self.location = location  # USB location
         self.usb_manufacturer = ""
         self.usb_product = ""
         self.usb_description = ""
         self.usb_serial_number = ""
         self.serial_number = ""
-        self.toml = {}
+        self.toml: dict[str, Any] = {}
 
         # For filesystem paths (UF2 volume paths), skip serial port lookup.
         # On POSIX, Windows-style drive roots like "D:\\" are not recognized
         # as Path.drive, so detect them explicitly.
-        # Absolute POSIX serial devices such as /dev/ttyACM0 are not directories,
-        # so they still get their USB metadata looked up.
         path_obj = Path(serialport)
         is_windows_drive_root = bool(re.match(r"^[A-Za-z]:[\\/]*$", serialport))
         if (path_obj.is_absolute() and path_obj.is_dir()) or path_obj.drive or is_windows_drive_root:
@@ -160,7 +179,7 @@ class MPRemoteBoard:
         return f"MPRemoteBoard({self.serialport}, {self.family} {self.port}, {self.board}{f'-{self.variant}' if self.variant else ''}, {self.version})"
 
     @staticmethod
-    def connected_comports(bluetooth: bool = False, description: bool = False) -> List[str]:
+    def connected_comports(bluetooth: bool = False, description: bool = False) -> list[str]:
         # TODO: rename to connected_comports
         """
         Get a list of connected comports.
@@ -212,36 +231,108 @@ class MPRemoteBoard:
         self.serialport = candidates[0].device
         return True
 
-    @retry(stop=stop_after_attempt(RETRIES), wait=wait_fixed(1), reraise=True)  # type: ignore ## retry_error_cls=ConnectionError,
-    def get_mcu_info(self, timeout: int = DEFAULT_TIMEOUT, *, log_errors: bool = True, resume: Optional[bool] = False):
+    def _with_retries(self, operation_name: str, operation: Callable[[], _T]) -> _T:
+        """Run an operation under the retry policy configured by a subclass."""
+        attempts, wait_seconds = self.retry_policies.get(operation_name, (1, 0.0))
+        if attempts < 1 or wait_seconds < 0:
+            raise ValueError(f"Invalid retry policy for {operation_name!r}")
+
+        for attempt in range(attempts):
+            try:
+                return operation()
+            except Exception:
+                if attempt + 1 == attempts:
+                    raise
+                if wait_seconds:
+                    time.sleep(wait_seconds)
+        raise AssertionError("retry loop exited without returning or raising")
+
+    def get_mcu_info(
+        self,
+        timeout: int = DEFAULT_TIMEOUT,
+        *,
+        log_errors: bool = True,
+        resume: bool | None = True,
+    ) -> None:
         """
         Get MCU information from the connected board.
 
         Parameters:
         - timeout (int): The timeout value in seconds. Default is 2.
         - log_errors (bool): Whether to log command stderr/error output.
-        - resume (Optional[bool]): Pass through to run_command. Default False resets the
-          board for a clean probe; use True when polling so the board is not reset each time.
+        - resume (Optional[bool]): Preserve interpreter state. Default True.
 
         Raises:
         - ConnectionError: If failed to get mcu_info for the serial port.
         """
-
-        rc, result = self.run_command(
-            ["run", str(HERE / "mpy_fw_info.py")],
-            no_info=True,
-            timeout=timeout,
-            resume=resume,
-            log_errors=log_errors,
+        self._with_retries(
+            "get_mcu_info",
+            lambda: self._probe_mcu_info(
+                timeout,
+                log_errors=log_errors,
+                resume=resume,
+                read_toml=self.get_board_info_toml,
+                run_command=self.run_command,
+            ),
         )
+
+    def get_mcu_info_once(
+        self,
+        timeout: int = DEFAULT_TIMEOUT,
+        *,
+        log_errors: bool = True,
+        resume: bool | None = True,
+    ) -> None:
+        """Probe firmware metadata once without retrying commands or the probe."""
+        self._probe_mcu_info(
+            timeout,
+            log_errors=log_errors,
+            resume=resume,
+            read_toml=self.get_board_info_toml_once,
+            run_command=self.run_command_once,
+        )
+
+    def _probe_mcu_info(
+        self,
+        timeout: int,
+        *,
+        log_errors: bool,
+        resume: bool | None,
+        read_toml: Callable[[], None],
+        run_command: Callable[..., tuple[int, list[str]]],
+    ) -> None:
+        """Probe firmware metadata once, then read board metadata using ``read_toml``."""
+        probe_path: Path | None = None
+        try:
+            probe_code = (HERE / "mpy_fw_info.py").read_text()
+            with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False) as wrapper:
+                wrapper.write(f"exec({probe_code!r}, {{}})\n")
+                probe_path = Path(wrapper.name)
+            rc, result = run_command(
+                ["run", str(probe_path)],
+                no_info=True,
+                timeout=timeout,
+                resume=resume,
+                log_errors=log_errors,
+            )
+        except (TimeoutError, UnicodeDecodeError) as exc:
+            self.connected = False
+            raise ConnectionError(f"Failed to get mcu_info for {self.serialport}") from exc
+        except OSError as exc:
+            self.connected = False
+            raise ConnectionError(f"Failed to prepare mcu_info probe for {self.serialport}") from exc
+        finally:
+            if probe_path is not None:
+                with contextlib.suppress(OSError):
+                    probe_path.unlink()
         if rc not in (0, 1):  ## WORKAROUND - SUDDEN RETURN OF 1 on success
-            log.debug(f"rc: {rc}, result: {result}")
+            self._log.debug(f"rc: {rc}, result: {result}")
             raise ConnectionError(f"Failed to get mcu_info for {self.serialport}")
         # log raw output for debugging
         if result:
-            log.trace(f"mpy_fw_info output for {self.serialport}:")
+            self._log.debug(f"mpy_fw_info output for {self.serialport}:")
             for line in result:
-                log.trace(f"  {line.rstrip()}")
+                self._log.debug(f"  {line.rstrip()}")
         # Ok we have the info, now parse it — search all lines for the dict
         raw_info = ""
         for line in result:
@@ -250,7 +341,7 @@ class MPRemoteBoard:
                 raw_info = stripped
                 break
         if not (raw_info.startswith("{") and raw_info.endswith("}")):
-            log.trace(f"No mpy_fw_info payload found for {self.serialport}; result: {result}")
+            self._log.debug(f"No mpy_fw_info payload found for {self.serialport}; result: {result}")
             self.connected = False
             raise ConnectionError(f"Failed to parse mcu_info for {self.serialport}")
 
@@ -260,41 +351,43 @@ class MPRemoteBoard:
             self.version = info["version"]
             self.build = info["build"]
             self.sys_platform = info.get("sys_platform", info["port"])
-            self.port = (
-                best_matching_port(info["port"], self.family) or info["port"]
-            )
+            self.port = self._resolve_port(info["port"], self.family)
             self.cpu = info["cpu"]
             self.arch = info["arch"]
             self.mpy = info["mpy"]
-            self.description = descr = info["description"] if "description" in info else info["board"]
-            pos = descr.rfind(" with")
-            short_descr = descr[:pos].strip() if pos != -1 else ""
-            if info.get("board_id", None):
-                # we have a board_id - so use that to get the board name
-                self.board_id = info["board_id"]
-            else:
-                self.board_id = f"{info['board']}-{info.get('variant', '')}"
-                try:
-                    board_name = find_board_id_by_description(descr, short_descr, version=self.version)
-                    self.board_id = board_name or "UNKNOWN_BOARD"
-                except MPFlashError:
-                    log.warning(f"Could not resolve board_id for description: {descr!r}")
-                    self.board_id = self.board_id or "UNKNOWN_BOARD"
-            # get the board_info.toml
-            self.get_board_info_toml()
-            # use board_id from the toml file if available (overrides UNKNOWN_BOARD fallback)
-            toml_board_id = self.toml.get("mpflash", {}).get("board_id", "")
-            if toml_board_id:
-                log.debug(f"Using board_id from board_info.toml: {toml_board_id!r}")
-                self.board_id = toml_board_id
+            self.description = info.get("description") or info["board"]
+            self.board_id = info.get("board_id") or f"{info['board']}-{info.get('variant', '')}".rstrip("-")
+            self._resolve_board_identity(info)
+            read_toml()
+            self._apply_board_info_toml()
         except Exception as e:
             self.connected = False
             raise ConnectionError(f"Failed to parse mcu_info for {self.serialport}") from e
         # now we know the board is connected
         self.connected = True
 
-    @retry(stop=stop_after_attempt(RETRIES), wait=wait_fixed(0.2), reraise=True)  # type: ignore ## retry_error_cls=ConnectionError,
-    def get_board_info_toml(self, timeout: int = DEFAULT_TIMEOUT):
+    def _resolve_port(self, port: str, family: str) -> str:
+        """Return a package-neutral port identifier."""
+        return port
+
+    def _resolve_board_identity(self, info: dict) -> None:
+        """Hook for applications to enrich the board identity."""
+
+    def _apply_board_info_toml(self) -> None:
+        """Hook for applications to apply package-specific TOML metadata."""
+
+    def get_board_info_toml(self, timeout: int = DEFAULT_TIMEOUT, *, resume: bool | None = True) -> None:
+        """Read optional board metadata under the configured retry policy."""
+        self._with_retries(
+            "get_board_info_toml",
+            lambda: self._read_board_info_toml(timeout, resume=resume, run_command=self.run_command),
+        )
+
+    def get_board_info_toml_once(self, timeout: int = DEFAULT_TIMEOUT, *, resume: bool | None = True) -> None:
+        """Read optional board metadata without retrying commands."""
+        self._read_board_info_toml(timeout, resume=resume, run_command=self.run_command_once)
+
+    def _read_board_info_toml(self, timeout: int, *, resume: bool | None, run_command: Callable[..., tuple[int, list[str]]]) -> None:
         """
         Reads the content of the board_info.toml file from the connected board,
         and adds that to the board object.
@@ -307,12 +400,12 @@ class MPRemoteBoard:
         """
         was_connected = self.connected
         try:
-            rc, result = self.run_command(
+            rc, result = run_command(
                 ["cat", ":board_info.toml"],
                 no_info=True,
                 timeout=timeout,
                 log_errors=False,
-                resume=False,
+                resume=resume,
             )
         except Exception as e:
             raise ConnectionError(f"Failed to get board_info.toml for {self.serialport}:") from e
@@ -320,19 +413,19 @@ class MPRemoteBoard:
         self.toml = {}
         if rc in [OK]:  # sometimes we get an -9 ???
             try:
-                log.trace(result)
+                self._log.debug(result)
                 # Ok we have the info, now parse it
                 self.toml = tomllib.loads("".join(result))
                 with contextlib.suppress(Exception):
-                    log.debug(f"board_info.toml: {self.toml['description']}")
+                    self._log.debug(f"board_info.toml: {self.toml['description']}")
             except Exception as e:
-                log.error(f"Failed to parse board_info.toml: {e}")
+                self._log.error(f"Failed to parse board_info.toml: {e}")
         else:
             # board_info.toml is optional; failure to read it should not flip
             # an otherwise healthy connection to disconnected.
             if was_connected:
                 self.connected = True
-            log.trace(f"Did not find a board_info.toml: {result}")
+            self._log.debug(f"Did not find a board_info.toml: {result}")
 
     def set_board_info_toml(self, timeout: int = DEFAULT_TIMEOUT):
         """
@@ -342,29 +435,27 @@ class MPRemoteBoard:
         - timeout (int): The timeout value in seconds.
         """
         if not self.connected:
-            raise MPFlashError("Board is not connected")
+            raise MPRemoteBoardError("Board is not connected")
         if not self.toml:
-            log.warning("No board_info.toml to write")
+            self._log.warning("No board_info.toml to write")
             return
-        # write the toml file to a temp file, then copy to the board
-
-        toml_path = HERE / "tmp_board_info.toml"
+        toml_path: Path | None = None
         try:
-            with open(toml_path, "wb") as f:
+            with tempfile.NamedTemporaryFile(suffix=".toml", delete=False) as f:
+                toml_path = Path(f.name)
                 tomli_w.dump(self.toml, f)
 
-            log.debug(f"Writing board_info.toml to {self.serialport}")
-            rc, result = self.run_command(
+            self._log.debug(f"Writing board_info.toml to {self.serialport}")
+            self.run_command(
                 ["cp", str(toml_path), ":board_info.toml"],
                 no_info=True,
                 timeout=timeout,
                 log_errors=False,
             )
         except Exception as e:
-            raise MPFlashError(f"Failed to write board_info.toml for {self.serialport}: {e}") from e
+            raise MPRemoteBoardError(f"Failed to write board_info.toml for {self.serialport}: {e}") from e
         finally:
-            # remove the temp file
-            if toml_path.exists():
+            if toml_path is not None and toml_path.exists():
                 toml_path.unlink()
 
     def disconnect(self) -> bool:
@@ -377,25 +468,24 @@ class MPRemoteBoard:
         if not self.connected:
             return True
         if not self.serialport:
-            log.error("No port connected")
+            self._log.error("No port connected")
             self.connected = False
             return False
-        log.info(f"Disconnecting from {self.serialport}")
+        self._log.info(f"Disconnecting from {self.serialport}")
         result = self.run_command(["disconnect"])[0] == OK
         self.connected = False
         return result
 
-    @retry(stop=stop_after_attempt(RETRIES), wait=wait_fixed(2), reraise=True)
     def run_command(
         self,
-        cmd: Union[str, List[str]],
+        cmd: str | list[str],
         *,
         log_errors: bool = True,
         no_info: bool = False,
         timeout: int = 60,
-        resume: Optional[bool] = None,
+        resume: bool | None = None,
         **kwargs,
-    ):
+    ) -> tuple[int, list[str]]:
         """
         Run mpremote with the given command.
 
@@ -404,30 +494,54 @@ class MPRemoteBoard:
         - log_errors (bool): Whether to log errors. Default is True.
         - no_info (bool): Whether to skip printing info. Default is False.
         - timeout (int): The timeout value in seconds. Default is 60.
-
+        - resume (Optional[bool]): Preserve interpreter state unless explicitly False.
         Returns:
         - bool: True if the command succeeded, False otherwise.
         """
+        return self._with_retries(
+            "run_command",
+            lambda: self.run_command_once(
+                cmd,
+                log_errors=log_errors,
+                no_info=no_info,
+                timeout=timeout,
+                resume=resume,
+                **kwargs,
+            ),
+        )
+
+    def run_command_once(
+        self,
+        cmd: str | list[str],
+        *,
+        log_errors: bool = True,
+        no_info: bool = False,
+        timeout: int = 60,
+        resume: bool | None = None,
+        **kwargs,
+    ) -> tuple[int, list[str]]:
+        """Run one mpremote command attempt without retrying."""
         if isinstance(cmd, str):
             cmd = cmd.split(" ")
         prefix = [sys.executable, "-m", "mpremote"]
         if self.serialport:
             prefix += ["connect", self.serialport]
-        # Add `resume` to avoid mpremote's implicit soft-reset of the board:
-        # explicit resume=True/False always wins; otherwise default to resuming so the
-        # board keeps its state and is not reset between commands. A reset forces a slow
-        # USB re-attach on WSL2 and is disruptive (but harmless to skip) on other platforms.
-        if resume is None:
-            resume = True
-        if resume:
+        if resume is not False:
             prefix += ["resume"]
         cmd = prefix + cmd
-        log.trace(" ".join(cmd))
-        result = run(cmd, timeout, log_errors, no_info, **kwargs)
+        self._log.debug(" ".join(cmd))
+        result = self._run(cmd, timeout, log_errors, no_info, **kwargs)
         self.connected = result[0] == OK
         return result
 
-    @retry(stop=stop_after_attempt(RETRIES), wait=wait_fixed(1))
+    def _run(self, cmd: list[str], timeout: int, log_errors: bool, no_info: bool, **kwargs):
+        """Execute one mpremote attempt, converting timeouts to a failed result."""
+        try:
+            return run(cmd, timeout, log_errors, no_info, **kwargs)
+        except TimeoutError as exc:
+            self._log.debug(str(exc))
+            return ERROR, []
+
     def mip_install(self, name: str) -> bool:
         """
         Install a micropython package.
@@ -440,44 +554,37 @@ class MPRemoteBoard:
         """
         # install createstubs to the board
         cmd = ["mip", "install", name]
-        result = self.run_command(cmd)[0] == OK
-        self.connected = True
-        return result
+
+        def install() -> bool:
+            result = self.run_command(cmd)[0] == OK
+            self.connected = True
+            return result
+
+        return self._with_retries("mip_install", install)
 
     def wait_for_restart(self, timeout: int = 10) -> bool:
         """Wait for the board to restart, using one probe per second."""
-        probe = type(self).get_mcu_info.__wrapped__
-        usbipd_executable = None
-        usbipd_result: Optional[bool] = None
-        if ON_WSL2:
-            from mpflash.config import config
-
-            if config.usbipd:
-                from mpflash.mpremoteboard.usbipd import find_usbipd
-
-                usbipd_executable = find_usbipd()
+        self._prepare_restart_wait()
         for _ in range(timeout):
             time.sleep(1)
             port_available = self._refresh_serialport()
-            if usbipd_executable and not port_available and usbipd_result is None:
-                from mpflash.mpremoteboard.usbipd import reattach_usbipd_device
-
-                usbipd_result = reattach_usbipd_device(
-                    vid=self.vid,
-                    pid=self.pid,
-                    serial_number=self.serial_number,
-                    executable=usbipd_executable,
-                )
-            with contextlib.suppress(ConnectionError, MPFlashError):
-                # resume=True so polling does not reset the board on every probe
-                probe(self, log_errors=False, resume=True)
+            self._on_restart_port_status(port_available)
+            try:
+                self.get_mcu_info_once(log_errors=False, resume=True)
                 return True
-        if usbipd_executable and not self._refresh_serialport():
-            identity = f"{self.vid:04x}:{self.pid:04x}"
-            if self.serial_number:
-                identity += f" serial {self.serial_number}"
-            log.warning(f"USB device {identity} did not return to WSL2. Run 'usbipd list', then 'usbipd attach --wsl --busid <BUSID>'.")
+            except self._restart_probe_exceptions:
+                continue
+        self._on_restart_wait_timeout()
         return False
+
+    def _prepare_restart_wait(self) -> None:
+        """Hook for integrations to prepare board-specific restart handling."""
+
+    def _on_restart_port_status(self, port_available: bool) -> None:
+        """Hook called after checking whether the serial port has returned."""
+
+    def _on_restart_wait_timeout(self) -> None:
+        """Hook called when the board does not return before the timeout."""
 
     def to_dict(self) -> dict:
         """
@@ -493,6 +600,7 @@ class MPRemoteBoard:
 
         # Combine instance attributes, readable properties, and private attributes
         data = {**self.__dict__, **get_properties(self)}
+        data.pop("_log", None)
 
         # remove the path and firmware attibutes from the json output as they are always empty
         del data["_board_id"]  # dup of board_id

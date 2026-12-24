@@ -1,7 +1,7 @@
 """Tests for mpflash.cli_main module."""
 
 import os
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
 import click.exceptions as click_exceptions
 import pytest

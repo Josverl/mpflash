@@ -9,13 +9,18 @@ class _Probe:
         self.description = description
         self.vendor_name = vendor
         self.product_name = product
+        self.disconnected = False
 
-    def detect_target_type(self):
+    def detect_target(self, *, auto_unlock=True):
+        assert auto_unlock is False
         return "rp2040"
+
+    def disconnect(self):
+        self.disconnected = True
 
 
 def test_list_supported_targets_returns_empty_on_error(mocker):
-    import mpflash.cli_pyocd as cli_pyocd
+    from mpflash import cli_pyocd
 
     mocker.patch("mpflash.cli_pyocd.get_pyocd_targets", side_effect=RuntimeError("boom"))
     assert cli_pyocd.list_supported_targets() == {}
@@ -59,17 +64,20 @@ def test_cli_list_probes_none_found(mocker):
 def test_cli_list_probes_with_detection(mocker):
     mocker.patch("mpflash.cli_pyocd.PYOCD_AVAILABLE", True)
     mocker.patch("mpflash.cli_pyocd.is_pyocd_available", return_value=True)
-    mocker.patch("mpflash.cli_pyocd.list_pyocd_probes", return_value=[_Probe()])
+    probe = _Probe()
+    mocker.patch("mpflash.cli_pyocd.list_pyocd_probes", return_value=[probe])
 
     runner = CliRunner()
     result = runner.invoke(cli_main.cli, ["list-probes"], standalone_mode=True)
 
     assert result.exit_code == 0
+    assert "rp2040" in result.output
+    assert probe.disconnected
 
 
 def test_cli_list_probes_detection_exception(mocker):
     class BadProbe(_Probe):
-        def detect_target_type(self):
+        def detect_target(self, *, auto_unlock=True):
             raise RuntimeError("probe timeout")
 
     mocker.patch("mpflash.cli_pyocd.PYOCD_AVAILABLE", True)

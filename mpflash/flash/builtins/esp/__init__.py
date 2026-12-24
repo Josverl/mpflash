@@ -36,7 +36,7 @@ from esptool.targets import CHIP_DEFS
 from loguru import logger as log
 
 from mpflash.mpboard_id import find_known_board
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 FlashMode = Literal["keep", "qio", "qout", "dio", "dout"]
 
@@ -119,7 +119,7 @@ def _log_esptool_cmd(
 
 
 def _attempt_flash(
-    mcu: MPRemoteBoard,
+    mcu: MPFRemoteBoard,
     chip: str,
     start_addr: str,
     baud_rate: int,
@@ -200,7 +200,7 @@ def _attempt_flash(
 
 
 def flash_esp(
-    mcu: MPRemoteBoard,
+    mcu: MPFRemoteBoard,
     fw_file: Path,
     *,
     erase: bool = True,
@@ -210,7 +210,7 @@ def flash_esp(
     retry_baud: int = _RETRY_BAUD,
     retry_flash_mode: FlashMode = "dio",
     usb_bootloader: bool = False,
-) -> Optional[MPRemoteBoard]:
+) -> Optional[MPFRemoteBoard]:
     """Flash ESP32/ESP8266 firmware using the esptool Python API.
 
     Connects to the board, optionally erases flash, then writes the firmware
@@ -232,7 +232,7 @@ def flash_esp(
             return via watchdog reset, allowing three seconds before REPL access.
 
     Returns:
-        The updated ``MPRemoteBoard`` on success, ``None`` on failure.
+        The updated ``MPFRemoteBoard`` on success, ``None`` on failure.
 
     .. note::
         Internal implementation behind

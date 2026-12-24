@@ -13,7 +13,6 @@ import pytest
 from mpflash.common import BootloaderMethod, FlashMethod
 from mpflash.flash import flash_mcu
 
-
 pytestmark = pytest.mark.hardware
 
 

@@ -1,10 +1,10 @@
 from __future__ import annotations
 
+import re
 import sqlite3
+from collections.abc import Sequence
 from datetime import datetime, timezone
 from pathlib import Path
-import re
-from typing import Sequence
 
 import click
 from packaging.version import InvalidVersion, Version

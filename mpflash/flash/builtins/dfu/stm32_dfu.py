@@ -1,10 +1,10 @@
 import platform
 from pathlib import Path
-from typing import Optional
 
 from loguru import logger as log
+
 from mpflash.common import udev_rules_error_message
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 # Module-level cached backend for Windows libusb
 _libusb_backend = None
@@ -56,23 +56,23 @@ def dfu_init():
 
 
 def flash_stm32_dfu(
-    mcu: MPRemoteBoard,
+    mcu: MPFRemoteBoard,
     fw_file: Path,
     *,
     erase: bool = True,
     address: int = 0x08000000,
-) -> Optional[MPRemoteBoard]:
+) -> MPFRemoteBoard | None:
     """
     Flashes the STM32 microcontroller using DFU (Device Firmware Upgrade).
 
     Args:
-        mcu (MPRemoteBoard): The remote board to flash.
+        mcu (MPFRemoteBoard): The remote board to flash.
         fw_file (Path): The path to the firmware file (.dfu or .bin).
         erase (bool, optional): Whether to erase the memory before flashing. Defaults to True.
         address (int, optional): Target memory address for .bin files. Defaults to 0x08000000.
 
     Returns:
-        Optional[MPRemoteBoard]: The flashed remote board if successful, None otherwise.
+        Optional[MPFRemoteBoard]: The flashed remote board if successful, None otherwise.
     """
     log.info("Using pydfu to flash STM32 boards")
 
@@ -89,7 +89,7 @@ def flash_stm32_dfu(
         return None
 
     backend = dfu_init()
-    kwargs = {"idVendor": 0x0483, "idProduct": 0xDF11}
+    kwargs: dict[str, object] = {"idVendor": 0x0483, "idProduct": 0xDF11}
     if backend is not None:
         kwargs["backend"] = backend
 

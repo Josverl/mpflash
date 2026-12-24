@@ -16,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 from loguru import logger as log
+
 from mpflash.logger import set_loglevel
 
 

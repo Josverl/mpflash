@@ -1,5 +1,3 @@
-from typing import List
-
 import jsons
 import pytest
 from serial.tools.list_ports_common import ListPortInfo
@@ -86,11 +84,9 @@ ci_linux_ports_json = """
         ("00-default", ["*"], [], False, ["COM8", "COM9"]),
         ("10-ignore", ["*"], ["COM8"], False, ["COM9"]),
         ("11-ignore", ["*"], ["COM9"], False, ["COM8"]),
-        #
         ("20-include", ["COM8"], [], False, ["COM8"]),
         ("21-include", ["COM9"], [], False, ["COM9"]),
         ("25-include", ["COM?"], [], False, ["COM8", "COM9"]),
-        #
         ("30-include-over", ["COM8"], ["COM*"], False, ["COM8"]),
         ("31-include-over", ["COM8"], ["*"], False, ["COM8"]),
         ("32-include-over", ["COM9"], ["COM*"], False, ["COM9"]),
@@ -101,7 +97,7 @@ ci_linux_ports_json = """
 )
 @pytest.mark.win32
 def test_filtered_comports_windows(id, include, ignore, bluetooth, expected, mocker):
-    windows_ports = jsons.loads(windows_ports_json, List[ListPortInfo])
+    windows_ports = jsons.loads(windows_ports_json, list[ListPortInfo])
     mocker.patch("mpflash.common.list_ports.comports", return_value=windows_ports)
     result = filtered_portinfos(include=include, ignore=ignore, bluetooth=bluetooth)
     devices = [port.device for port in result]
@@ -145,7 +141,7 @@ def test_skip_bogus_comports_linux(mocker):
 
     mocker.patch("mpflash.common.platform.system", platform_system)
 
-    linux_ports[0].location = f"1-1.1:x.0"
+    linux_ports[0].location = "1-1.1:x.0"
     mocker.patch("mpflash.common.list_ports.comports", return_value=linux_ports)
     result = filtered_portinfos(include=["*"], ignore=[], bluetooth=False)
     devices = [port.device for port in result]
@@ -176,7 +172,7 @@ def test_default_ignore_comports(mock_os: str, exp: int, ser_port: str, mocker, 
     """Test that the default ignore list is used
     all of the devices on the list should be ignored by default
     """
-    platform_ports = jsons.loads(mock_ports, List[ListPortInfo])
+    platform_ports = jsons.loads(mock_ports, list[ListPortInfo])
     devices = [port.device for port in platform_ports]
     if ser_port not in devices:
         pytest.skip(f"{ser_port} not in {devices}")

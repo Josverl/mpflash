@@ -1,15 +1,14 @@
 from pathlib import Path
-from typing import List
+from unittest.mock import Mock
 
 import pytest
 from click.testing import CliRunner
-from unittest.mock import Mock
 from pytest_mock import MockerFixture
 
 # # module under test :
 from mpflash import cli_main
 from mpflash.common import DownloadParams
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 # mark all tests
 pytestmark = pytest.mark.mpflash
@@ -35,7 +34,7 @@ pytestmark = pytest.mark.mpflash
         ("62", 0, ["download", "--force"]),
     ],
 )
-def test_mpflash_download(id, ex_code, args: List[str], mocker: MockerFixture, session_fx):
+def test_mpflash_download(id, ex_code, args: list[str], mocker: MockerFixture, session_fx):
     def fake_ask_missing_params(params: DownloadParams) -> DownloadParams:
         if "?" in params.ports:
             params.ports = ["esp32"]
@@ -48,7 +47,7 @@ def test_mpflash_download(id, ex_code, args: List[str], mocker: MockerFixture, s
 
     m_connected_ports_boards = mocker.patch(
         "mpflash.connected.connected_ports_boards_variants",
-        return_value=(["esp32"], ["ESP32_GENERIC"], [], [MPRemoteBoard("COM99")]),
+        return_value=(["esp32"], ["ESP32_GENERIC"], [], [MPFRemoteBoard("COM99")]),
         autospec=True,
     )
     m_download = mocker.patch("mpflash.download.download", return_value=None, autospec=True)
@@ -91,7 +90,7 @@ def test_mpflash_download_dir_option(mocker: MockerFixture, session_fx, tmp_path
 
     mocker.patch(
         "mpflash.connected.connected_ports_boards_variants",
-        return_value=(["esp32"], ["ESP32_GENERIC"], [], [MPRemoteBoard("COM99")]),
+        return_value=(["esp32"], ["ESP32_GENERIC"], [], [MPFRemoteBoard("COM99")]),
         autospec=True,
     )
     m_download = mocker.patch("mpflash.download.download", return_value=1, autospec=True)

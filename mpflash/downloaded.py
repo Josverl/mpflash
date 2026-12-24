@@ -1,13 +1,11 @@
-import os
 from pathlib import Path
-from typing import List
 
 from loguru import logger as log
+
 from mpflash.config import config
+from mpflash.db.models import Firmware, database
 from mpflash.mpboard_id.alternate import alternate_board_names
 from mpflash.versions import clean_version
-
-from mpflash.db.models import Firmware, database
 
 # #########################################################################################################
 
@@ -49,7 +47,7 @@ def find_downloaded_firmware(
     port: str = "",
     variants: bool = False,
     custom: bool = False,
-) -> List[Firmware]:
+) -> list[Firmware]:
     """Find firmware records matching the given board_id and version."""
     version = clean_version(version)
     log.debug(f"Looking for firmware for {board_id} {version} ")
@@ -72,9 +70,7 @@ def find_downloaded_firmware(
         if fw_list:
             return fw_list
 
-    #
     more_board_ids = alternate_board_names(board_id, port)
-    #
     log.debug(f"2nd search with renamed board_id :{board_id}")
     if "preview" in version:
         qry = Firmware.select().where(Firmware.board_id.in_(more_board_ids))

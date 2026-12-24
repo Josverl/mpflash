@@ -36,7 +36,7 @@ Not planned: `cc3200`, `pic16bit`
  - **Pluggable flash & bootloader backends** — flashing and bootloader activation are selectable, port-agnostic plugins, and third-party backends can register their own. List them with `mpflash plugins`.
  - **Filesystem erase over serial** — `--erase` wipes the MicroPython filesystem via its block device.
  - **Filesystem format over serial** — `--format` recreates an empty MicroPython filesystem after flashing, keeping the same filesystem type (`VfsLfs2` or `VfsFat`).
- - **Probe & target info** — inspect probes and supported targets with `mpflash list-probes`, `mpflash pyocd-info` and `mpflash pyocd-targets`.
+ - **Probe & target info** — inspect probes and supported targets with `mpflash list-probes`, `mpflash pyocd-info` and `mpflash pyocd-targets`. Probe listing attempts target detection by default (without automatic unlock); use `--no-detect-targets` to list probes without connecting to targets.
 
 ## Installation
 To install mpflash, you can use either of the following commands: 
@@ -196,6 +196,22 @@ for task in tasks:
 The interface is documented in:
 - [API Reference](docs/api-reference.md) - Complete programming interface
 - [API Examples](docs/mpflash_api_example.ipynb) - Jupyter notebook with examples
+
+For a lightweight board API without MPFlash's database or CLI dependencies,
+use the standalone `mpremoteboard` package from the workspace:
+
+```python
+from mpremoteboard import MPRemoteBoard
+
+board = MPRemoteBoard("/dev/ttyACM0")
+board.get_mcu_info(resume=True)
+```
+
+This package reports raw board metadata and preserves interpreter state by
+default. MPFlash-only integration behavior lives in `mpflash.remote_board`;
+the published board API has a single implementation in `packages/mpremoteboard`.
+The standalone distribution is buildable from this repository; publication is
+handled separately.
 
 ## Detailed usage
 You can list the connected boards using the following command:

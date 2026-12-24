@@ -1,8 +1,6 @@
-from typing import List
-
 import pytest
 
-from mpflash.mpboard_id import get_known_boards_for_port, known_ports
+from mpflash.mpboard_id import get_known_boards_for_port
 from mpflash.versions import get_stable_mp_version
 
 pytestmark = [pytest.mark.mpflash]
@@ -30,7 +28,7 @@ pytestmark = [pytest.mark.mpflash]
     "port",
     ["esp32", "esp8266", "rp2", "stm32"],
 )
-def test_mp_board_filter(port: str, id, versions: List[str], session_fx):
+def test_mp_board_filter(port: str, id, versions: list[str], session_fx):
 
     # Act
     result = get_known_boards_for_port(port, versions)

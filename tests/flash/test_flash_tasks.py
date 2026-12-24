@@ -3,18 +3,17 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from mpflash.common import BootloaderMethod
-from mpflash.common import FlashMethod
+from mpflash.common import BootloaderMethod, FlashMethod
 from mpflash.db.models import Firmware
 from mpflash.download.jid import ensure_firmware_downloaded_tasks
 from mpflash.errors import MPFlashError
 from mpflash.flash import flash_tasks
-from mpflash.flash.worklist import FlashTask, FlashTaskList
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.flash.worklist import FlashTask
+from mpflash.remote_board import MPFRemoteBoard
 
 
 def test_flash_task_properties():
-    board = MPRemoteBoard("COMX")
+    board = MPFRemoteBoard("COMX")
     board.board_id = "ESP32_GENERIC"
     fw = Firmware(board_id="ESP32_GENERIC", version="1.23.0", port="esp32")
     task = FlashTask(board=board, firmware=fw)
@@ -24,7 +23,7 @@ def test_flash_task_properties():
 
 
 def test_flash_task_properties_no_fw():
-    board = MPRemoteBoard("COMY")
+    board = MPFRemoteBoard("COMY")
     board.board_id = "ESP32_GENERIC"
     task = FlashTask(board=board, firmware=None)
     assert not task.is_valid
@@ -35,7 +34,7 @@ def test_flash_task_properties_no_fw():
 @patch("mpflash.download.jid.download")
 @patch("mpflash.download.jid.alternate_board_names")
 def test_ensure_firmware_downloaded_tasks_download(mock_alt, mock_dl, mock_find):
-    board = MPRemoteBoard("COMZ")
+    board = MPFRemoteBoard("COMZ")
     board.board_id = "ESP32_GENERIC"
     board.port = "esp32"
     task = FlashTask(board=board, firmware=None)
@@ -52,7 +51,7 @@ def test_ensure_firmware_downloaded_tasks_download(mock_alt, mock_dl, mock_find)
 @patch("mpflash.download.jid.download")
 @patch("mpflash.download.jid.alternate_board_names")
 def test_ensure_firmware_downloaded_tasks_force(mock_alt, mock_dl, mock_find):
-    board = MPRemoteBoard("COMA")
+    board = MPFRemoteBoard("COMA")
     board.board_id = "ESP32_GENERIC"
     board.port = "esp32"
     fw_existing = Firmware(board_id="ESP32_GENERIC", version="1.25.0", port="esp32")
@@ -75,7 +74,7 @@ def test_flash_tasks_success(mock_config, mock_flash_mcu):
     mock_config.firmware_folder = Path("/test/firmware")
     mock_flash_mcu.return_value = MagicMock()  # successful flash returns updated board
 
-    board = MPRemoteBoard("COM1")
+    board = MPFRemoteBoard("COM1")
     board.board_id = "ESP32_GENERIC"
     board.serialport = "COM1"
     fw = Firmware(board_id="ESP32_GENERIC", version="1.23.0", port="esp32", firmware_file="test.bin")
@@ -97,7 +96,7 @@ def test_flash_tasks_format_fs_calls_format(mock_config, mock_flash_mcu, mock_fo
     updated = MagicMock()
     mock_flash_mcu.return_value = updated
 
-    board = MPRemoteBoard("COM1")
+    board = MPFRemoteBoard("COM1")
     board.board_id = "RPI_PICO"
     board.serialport = "COM1"
     fw = Firmware(board_id="RPI_PICO", version="1.23.0", port="rp2", firmware_file="test.uf2")
@@ -118,7 +117,7 @@ def test_flash_tasks_no_format_by_default(mock_config, mock_flash_mcu, mock_form
     mock_config.firmware_folder = Path("/test/firmware")
     mock_flash_mcu.return_value = MagicMock()
 
-    board = MPRemoteBoard("COM1")
+    board = MPFRemoteBoard("COM1")
     board.board_id = "RPI_PICO"
     board.serialport = "COM1"
     fw = Firmware(board_id="RPI_PICO", version="1.23.0", port="rp2", firmware_file="test.uf2")
@@ -134,7 +133,7 @@ def test_flash_tasks_no_format_by_default(mock_config, mock_flash_mcu, mock_form
 @patch("mpflash.flash.config")
 def test_flash_tasks_no_firmware(mock_config, mock_flash_mcu):
     """Test skipping tasks with no firmware."""
-    board = MPRemoteBoard("COM1")
+    board = MPFRemoteBoard("COM1")
     board.board_id = "ESP32_GENERIC"
     board.serialport = "COM1"
     task = FlashTask(board=board, firmware=None)
@@ -151,7 +150,7 @@ def test_flash_tasks_file_not_exists(mock_config, mock_flash_mcu):
     """Test skipping tasks when firmware file doesn't exist."""
     mock_config.firmware_folder = Path("/test/firmware")
 
-    board = MPRemoteBoard("COM1")
+    board = MPFRemoteBoard("COM1")
     board.board_id = "ESP32_GENERIC"
     board.serialport = "COM1"
     fw = Firmware(board_id="ESP32_GENERIC", version="1.23.0", port="esp32", firmware_file="missing.bin")
@@ -170,7 +169,7 @@ def test_flash_tasks_normalizes_legacy_backslash_paths(mock_flash_mcu, tmp_path,
     monkeypatch.setattr("mpflash.flash.config._firmware_folder", tmp_path)
     mock_flash_mcu.return_value = MagicMock()
 
-    board = MPRemoteBoard("/dev/ttyUSB0")
+    board = MPFRemoteBoard("/dev/ttyUSB0")
     board.board_id = "ESP8266_GENERIC"
     board.board = "ESP8266_GENERIC"
     board.serialport = "/dev/ttyUSB0"
@@ -201,7 +200,7 @@ def test_flash_tasks_flash_error(mock_config, mock_flash_mcu):
     mock_config.firmware_folder = Path("/test/firmware")
     mock_flash_mcu.side_effect = MPFlashError("Flash failed")
 
-    board = MPRemoteBoard("COM1")
+    board = MPFRemoteBoard("COM1")
     board.board_id = "ESP32_GENERIC"
     board.serialport = "COM1"
     fw = Firmware(board_id="ESP32_GENERIC", version="1.23.0", port="esp32", firmware_file="test.bin")
@@ -221,7 +220,7 @@ def test_flash_tasks_flash_failed(mock_config, mock_flash_mcu):
     mock_config.firmware_folder = Path("/test/firmware")
     mock_flash_mcu.return_value = None  # flash failed
 
-    board = MPRemoteBoard("COM1")
+    board = MPFRemoteBoard("COM1")
     board.board_id = "ESP32_GENERIC"
     board.serialport = "COM1"
     fw = Firmware(board_id="ESP32_GENERIC", version="1.23.0", port="esp32", firmware_file="test.bin")
@@ -236,17 +235,19 @@ def test_flash_tasks_flash_failed(mock_config, mock_flash_mcu):
 
 @patch("mpflash.flash.flash_mcu")
 @patch("mpflash.flash.config")
-def test_flash_tasks_custom_firmware(mock_config, mock_flash_mcu):
+def test_flash_tasks_custom_firmware(mock_config, mock_flash_mcu, mocker):
     """Test flashing custom firmware with TOML updates."""
     mock_config.firmware_folder = Path("/test/firmware")
     updated_board = MagicMock()
     mock_flash_mcu.return_value = updated_board
 
-    board = MPRemoteBoard("COM1")
+    board = MPFRemoteBoard("COM1")
     board.board_id = "ESP32_GENERIC"
     board.serialport = "COM1"
-    board.get_board_info_toml = MagicMock()
-    board.set_board_info_toml = MagicMock()
+    get_toml = MagicMock()
+    set_toml = MagicMock()
+    mocker.patch.object(board, "get_board_info_toml", get_toml)
+    mocker.patch.object(board, "set_board_info_toml", set_toml)
     board.toml = {}
 
     fw = Firmware(
@@ -264,8 +265,8 @@ def test_flash_tasks_custom_firmware(mock_config, mock_flash_mcu):
         result = flash_tasks([task], erase=False, bootloader=BootloaderMethod.AUTO)
 
     assert len(result) == 1
-    board.get_board_info_toml.assert_called_once()
-    board.set_board_info_toml.assert_called_once()
+    get_toml.assert_called_once()
+    set_toml.assert_called_once()
     assert board.toml["description"] == "Custom firmware"
     assert board.toml["mpflash"]["board_id"] == "ESP32_GENERIC"
     assert board.toml["mpflash"]["custom_id"] == "custom_123"
@@ -273,17 +274,19 @@ def test_flash_tasks_custom_firmware(mock_config, mock_flash_mcu):
 
 @patch("mpflash.flash.flash_mcu")
 @patch("mpflash.flash.config")
-def test_flash_tasks_custom_firmware_without_custom_id(mock_config, mock_flash_mcu):
+def test_flash_tasks_custom_firmware_without_custom_id(mock_config, mock_flash_mcu, mocker):
     """None custom_id should not be written to TOML metadata."""
     mock_config.firmware_folder = Path("/test/firmware")
     updated_board = MagicMock()
     mock_flash_mcu.return_value = updated_board
 
-    board = MPRemoteBoard("COM1")
+    board = MPFRemoteBoard("COM1")
     board.board_id = "ESP32_GENERIC"
     board.serialport = "COM1"
-    board.get_board_info_toml = MagicMock()
-    board.set_board_info_toml = MagicMock()
+    get_toml = MagicMock()
+    set_toml = MagicMock()
+    mocker.patch.object(board, "get_board_info_toml", get_toml)
+    mocker.patch.object(board, "set_board_info_toml", set_toml)
     board.toml = {}
 
     fw = Firmware(
@@ -301,8 +304,8 @@ def test_flash_tasks_custom_firmware_without_custom_id(mock_config, mock_flash_m
         result = flash_tasks([task], erase=False, bootloader=BootloaderMethod.AUTO)
 
     assert len(result) == 1
-    board.get_board_info_toml.assert_called_once()
-    board.set_board_info_toml.assert_called_once()
+    get_toml.assert_called_once()
+    set_toml.assert_called_once()
     assert board.toml["description"] == "Custom firmware"
     assert board.toml["mpflash"]["board_id"] == "ESP32_GENERIC"
     assert "custom_id" not in board.toml["mpflash"]
@@ -318,7 +321,7 @@ def test_flash_tasks_downloads_backend_compatible_firmware_before_flash(
     mock_config.firmware_folder = Path("/test/firmware")
     mock_flash_mcu.return_value = MagicMock()
 
-    board = MPRemoteBoard("COM1")
+    board = MPFRemoteBoard("COM1")
     board.board = "RPI_PICO"
     board.board_id = "RPI_PICO"
     board.port = "rp2"
@@ -390,7 +393,7 @@ def test_flash_tasks_raises_when_backend_has_no_compatible_firmware(
     """Explicit backend should fail before handoff if no compatible firmware exists."""
     mock_config.firmware_folder = Path("/test/firmware")
 
-    board = MPRemoteBoard("COM1")
+    board = MPFRemoteBoard("COM1")
     board.board = "RPI_PICO"
     board.board_id = "RPI_PICO"
     board.port = "rp2"
@@ -411,14 +414,14 @@ def test_flash_tasks_raises_when_backend_has_no_compatible_firmware(
         patch("mpflash.flash.get_backend", return_value=backend),
         patch("mpflash.flash.find_downloaded_firmware", return_value=[]),
         patch("mpflash.download.download", return_value=1),
+        pytest.raises(MPFlashError, match="No firmware matching backend"),
     ):
-        with pytest.raises(MPFlashError, match="No firmware matching backend"):
-            flash_tasks(
-                [task],
-                erase=False,
-                bootloader=BootloaderMethod.AUTO,
-                method=FlashMethod.PYOCD,
-            )
+        flash_tasks(
+            [task],
+            erase=False,
+            bootloader=BootloaderMethod.AUTO,
+            method=FlashMethod.PYOCD,
+        )
 
     mock_flash_mcu.assert_not_called()
 
@@ -428,7 +431,7 @@ def test_flash_tasks_raises_when_backend_has_no_compatible_firmware(
 @patch("mpflash.download.jid.alternate_board_names")
 def test_ensure_firmware_downloaded_tasks_error(mock_alt, mock_dl, mock_find):
     """Test error handling when download fails."""
-    board = MPRemoteBoard("COMZ")
+    board = MPFRemoteBoard("COMZ")
     board.board_id = "ESP32_GENERIC"
     board.port = "esp32"
     board.serialport = "COMZ"

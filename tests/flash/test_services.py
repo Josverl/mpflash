@@ -9,10 +9,10 @@ from mpflash.flash.services import FlashServices
 
 
 def test_detect_current_platform_variants(monkeypatch):
-    import mpflash.flash.services as services
+    from mpflash.flash import services
 
     fake_mpremote = SimpleNamespace(ON_WSL2=True)
-    monkeypatch.setitem(__import__("sys").modules, "mpflash.mpremoteboard", fake_mpremote)
+    monkeypatch.setitem(__import__("sys").modules, "mpremoteboard", fake_mpremote)
 
     monkeypatch.setattr(services.sys, "platform", "linux")
     assert services._detect_current_platform() == Platform.WSL2
@@ -31,6 +31,10 @@ def test_detect_current_platform_variants(monkeypatch):
 
 
 def test_reenumerate_swallows_errors(monkeypatch):
+    from typing import cast
+
+    from mpflash.remote_board import MPFRemoteBoard
+
     services = FlashServices()
 
     class _MCU:
@@ -38,4 +42,4 @@ def test_reenumerate_swallows_errors(monkeypatch):
             raise RuntimeError("usb glitch")
 
     mcu = _MCU()
-    services.reenumerate(mcu)
+    services.reenumerate(cast(MPFRemoteBoard, mcu))

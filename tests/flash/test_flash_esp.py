@@ -1,18 +1,18 @@
 # SPDX-License-Identifier: MIT
 from pathlib import Path
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import MagicMock, call
 
 import pytest
 from esptool import FatalError
 from esptool.targets import CHIP_DEFS
 
 from mpflash.flash.builtins.esp import _chip_params, flash_esp
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 
 @pytest.fixture
 def mock_mcu():
-    mcu = MagicMock(spec=MPRemoteBoard)
+    mcu = MagicMock(spec=MPFRemoteBoard)
     mcu.port = "esp32"
     mcu.board = "ESP32_DEV"
     mcu.serialport = "/dev/ttyUSB0"
@@ -275,9 +275,10 @@ def test_usb_bootloader_preserves_reset_strategy_on_retry(mock_mcu, mock_esptool
     if retry:
         mock_esptool["write"].side_effect = [OSError("interrupted"), None]
 
+    serialport = mock_mcu.serialport
     assert flash_esp(mock_mcu, Path("firmware.bin"), erase=False, usb_bootloader=True) is mock_mcu
 
-    assert detect.call_args_list == [call(port=mock_mcu.serialport, connect_mode="no-reset")] * (2 if retry else 1)
+    assert detect.call_args_list == [call(port=serialport, connect_mode="no-reset")] * (2 if retry else 1)
     reset.assert_called_once_with(mock_esptool["loader"], "watchdog-reset")
     sleep.assert_called_once_with(3)
 

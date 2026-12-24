@@ -8,6 +8,8 @@ import tarfile
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
+from unittest.mock import Mock
 
 import pytest
 
@@ -18,6 +20,8 @@ from mpflash.flash.builtins.openocd import flash as ocd_flash
 from mpflash.flash.builtins.openocd_backend import OpenOCDBackend
 from mpflash.flash.context import FlashContext, Platform
 from mpflash.flash.registry import select_backend
+from mpflash.flash.services import FlashServices
+from mpflash.remote_board import MPFRemoteBoard
 
 INFINEON_BANNER = "Open On-Chip Debugger 0.12.0+dev-5.16.1.4486 (2026-04-14-19:02)"
 STOCK_BANNER = "Open On-Chip Debugger 0.12.0 (2024-01-01)"
@@ -52,7 +56,7 @@ def package_zip(tmp_path: Path) -> Path:
     return path
 
 
-def _mcu(**kwargs):
+def _mcu(**kwargs) -> MPFRemoteBoard:
     defaults = dict(
         port="psoc-edge",
         board="KIT_PSE84_AI",
@@ -60,7 +64,7 @@ def _mcu(**kwargs):
         serialport="/dev/ttyACM0",
         usb_serial_number="181F0D5A01212300",
     )
-    return SimpleNamespace(**{**defaults, **kwargs})
+    return cast(MPFRemoteBoard, SimpleNamespace(**{**defaults, **kwargs}))
 
 
 # ---------------------------------------------------------------------------
@@ -233,17 +237,15 @@ def test_extracted_package_requires_all_files(tmp_path, missing):
         for name in ("firmware.hex", "PSE84_SMIF.FLM", "qspi_config.cfg"):
             if name != missing:
                 zf.writestr(name, "x")
-    with pytest.raises(MPFlashError, match="must contain"):
-        with ocd_flash.extracted_package(path):
-            pass
+    with pytest.raises(MPFlashError, match="must contain"), ocd_flash.extracted_package(path):
+        pass
 
 
 def test_extracted_package_rejects_non_zip(tmp_path):
     bad = tmp_path / "pkg.zip"
     bad.write_text("not a zip")
-    with pytest.raises(MPFlashError, match="not a valid"):
-        with ocd_flash.extracted_package(bad):
-            pass
+    with pytest.raises(MPFlashError, match="not a valid"), ocd_flash.extracted_package(bad):
+        pass
 
 
 def _args_for(package_zip, **kwargs):
@@ -308,7 +310,7 @@ def test_flash_openocd_requires_probe_before_erase_or_tool_install(mocker, patch
     with pytest.raises(MPFlashError, match="--probe"):
         ocd_flash.flash_openocd(_mcu(usb_serial_number=""), fw_file=package_zip, erase=True)
 
-    ocd_flash.ensure_openocd.assert_not_called()
+    cast(Mock, ocd_flash.ensure_openocd).assert_not_called()
     erase.assert_not_called()
     patched_flash.assert_not_called()
 
@@ -371,8 +373,17 @@ def test_flash_openocd_does_not_offer_udev_for_other_errors(mocker, patched_flas
 
 def test_flash_openocd_erases_right_before_openocd(patched_flash, erase_mock, package_zip):
     order = []
-    erase_mock.side_effect = lambda mcu: order.append("erase") or True
-    patched_flash.side_effect = lambda *args, **kwargs: order.append("openocd") or ""
+
+    def note_erase(mcu):
+        order.append("erase")
+        return True
+
+    def note_flash(*args, **kwargs):
+        order.append("openocd")
+        return ""
+
+    erase_mock.side_effect = note_erase
+    patched_flash.side_effect = note_flash
 
     ocd_flash.flash_openocd(_mcu(), fw_file=package_zip, erase=True)
 
@@ -427,7 +438,7 @@ def fake_psoc6_targets(monkeypatch):
     "port, board_id, expected",
     [
         ("psoc-edge", "KIT_PSE84_AI", "pse84xgxs2.cfg"),
-        ("psoc-edge", "KIT_PSE84_AI-", "pse84xgxs2.cfg"),  # empty variant, as MPRemoteBoard builds it
+        ("psoc-edge", "KIT_PSE84_AI-", "pse84xgxs2.cfg"),  # empty variant, as MPFRemoteBoard builds it
         ("psoc-edge", "KIT_PSE84_AI-SOMEVARIANT", "pse84xgxs2.cfg"),
         ("psoc-edge", "KIT_PSE84_AI_OTHER", None),
         ("psoc-edge", "OTHER", None),
@@ -476,8 +487,10 @@ def test_registry_selects_openocd_for_psoc_edge_zip(mocker, package_zip):
 def test_openocd_rejects_other_ports_and_formats(mocker, tmp_path):
     mocker.patch.object(OpenOCDBackend, "is_available", return_value=True)
     backend = OpenOCDBackend()
-    assert backend.supports(_mcu(port="rp2"), tmp_path / "fw.zip", Platform.LINUX).kind == "port"
-    assert backend.supports(_mcu(), tmp_path / "fw.hex", Platform.LINUX).kind == "format"
+    wrong_port = backend.supports(_mcu(port="rp2"), tmp_path / "fw.zip", Platform.LINUX)
+    wrong_format = backend.supports(_mcu(), tmp_path / "fw.hex", Platform.LINUX)
+    assert wrong_port is not None and wrong_port.kind == "port"
+    assert wrong_format is not None and wrong_format.kind == "format"
     assert backend.supports(_mcu(), tmp_path / "fw.zip", Platform.LINUX) is None
 
 
@@ -499,7 +512,9 @@ def test_flash_passes_erase_through_and_waits(mocker, package_zip):
     flash = mocker.patch.object(ocd_flash, "flash_openocd")
     services = SimpleNamespace(wait_for_restart=mocker.Mock())
     mcu = _mcu()
-    ctx = FlashContext(mcu=mcu, fw_file=package_zip, erase=True, options={"probe_id": "P1", "assume_yes": True}, services=services)
+    ctx = FlashContext(
+        mcu=mcu, fw_file=package_zip, erase=True, options={"probe_id": "P1", "assume_yes": True}, services=cast(FlashServices, services)
+    )
 
     result = OpenOCDBackend().flash(ctx)
 
@@ -513,7 +528,7 @@ def test_flash_without_erase_passes_erase_false(mocker, package_zip):
     flash = mocker.patch.object(ocd_flash, "flash_openocd")
     services = SimpleNamespace(wait_for_restart=mocker.Mock())
 
-    OpenOCDBackend().flash(FlashContext(mcu=_mcu(), fw_file=package_zip, erase=False, services=services))
+    OpenOCDBackend().flash(FlashContext(mcu=_mcu(), fw_file=package_zip, erase=False, services=cast(FlashServices, services)))
 
     assert flash.call_args.kwargs["erase"] is False
 
@@ -526,12 +541,12 @@ def test_flash_without_erase_passes_erase_false(mocker, package_zip):
 @pytest.mark.parametrize("port, expected", [("psoc-edge", 600), ("rp2", 60)])
 def test_erase_timeout_is_per_port(mocker, port, expected):
     from mpflash.flash.builtins.uf2 import erase
-    from mpflash.mpremoteboard import MPRemoteBoard
+    from mpflash.remote_board import MPFRemoteBoard
 
     mcu = _mcu(port=port)
-    mocker.patch.object(MPRemoteBoard, "connected_comports", return_value=[mcu.serialport])
+    mocker.patch.object(MPFRemoteBoard, "connected_comports", return_value=[mcu.serialport])
     run = mocker.patch.object(mcu, "run_command", create=True, return_value=(0, []))
-    mcu.wait_for_restart = mocker.Mock(return_value=True)
+    mocker.patch.object(mcu, "wait_for_restart", create=True, return_value=True)
 
     assert erase.erase_filesystem(mcu) is True
     assert run.call_args.kwargs["timeout"] == expected
@@ -539,12 +554,12 @@ def test_erase_timeout_is_per_port(mocker, port, expected):
 
 def test_erase_timeout_can_be_overridden(mocker):
     from mpflash.flash.builtins.uf2 import erase
-    from mpflash.mpremoteboard import MPRemoteBoard
+    from mpflash.remote_board import MPFRemoteBoard
 
     mcu = _mcu()
-    mocker.patch.object(MPRemoteBoard, "connected_comports", return_value=[mcu.serialport])
+    mocker.patch.object(MPFRemoteBoard, "connected_comports", return_value=[mcu.serialport])
     run = mocker.patch.object(mcu, "run_command", create=True, return_value=(0, []))
-    mcu.wait_for_restart = mocker.Mock(return_value=True)
+    mocker.patch.object(mcu, "wait_for_restart", create=True, return_value=True)
 
     erase.erase_filesystem(mcu, timeout=5)
     assert run.call_args.kwargs["timeout"] == 5

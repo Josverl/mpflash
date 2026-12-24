@@ -14,7 +14,7 @@ from typing import Optional
 from loguru import logger as log
 
 from mpflash.common import PORT_FWTYPES
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 from .boardid import get_board_id, get_softdevice
 from .linux import dismount_uf2_linux, wait_for_UF2_linux
@@ -45,7 +45,7 @@ def _is_volume_path(serialport: str) -> bool:
     return p.is_dir()
 
 
-def _resolve_uf2_destination(mcu: MPRemoteBoard, s_max: int = 10) -> Optional[Path]:
+def _resolve_uf2_destination(mcu: MPFRemoteBoard, s_max: int = 10) -> Optional[Path]:
     """Use explicit mount path when provided, otherwise auto-detect UF2 mount.
 
     If a volume path is given (e.g. D:\\ or /Volumes/RPI-RP2) and INFO_UF2.TXT
@@ -73,7 +73,7 @@ def _resolve_uf2_destination(mcu: MPRemoteBoard, s_max: int = 10) -> Optional[Pa
     return destination if isinstance(destination, Path) else None
 
 
-def flash_uf2(mcu: MPRemoteBoard, fw_file: Path) -> Optional[MPRemoteBoard]:
+def flash_uf2(mcu: MPFRemoteBoard, fw_file: Path) -> Optional[MPFRemoteBoard]:
     """
     Flash .UF2 devices via bootloader and filecopy
     - mpremote bootloader

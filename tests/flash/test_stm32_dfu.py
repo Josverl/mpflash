@@ -1,12 +1,8 @@
 """Tests for mpflash.flash.builtins.dfu.stm32_dfu - STM32 DFU flashing with .dfu and .bin support."""
 
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import pytest
-
-from mpflash.mpremoteboard import MPRemoteBoard
-
+from mpflash.remote_board import MPFRemoteBoard
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -14,7 +10,7 @@ from mpflash.mpremoteboard import MPRemoteBoard
 
 
 def _make_board(port="COM1"):
-    board = MPRemoteBoard(port)
+    board = MPFRemoteBoard(port)
     board.board_id = "PYBD_SF2"
     board.port = "stm32"
     board.serialport = port

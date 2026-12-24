@@ -1,7 +1,10 @@
-from unittest.mock import MagicMock, Mock
+from typing import Any
+from unittest.mock import Mock
+
+import pytest
+from pytest_mock import MockerFixture
 
 import mpflash.ask_input
-import pytest
 from mpflash.ask_input import (
     _board_availability_notice,
     _make_completer,
@@ -14,7 +17,6 @@ from mpflash.ask_input import (
     filter_matching_boards,
 )
 from mpflash.common import DownloadParams, FlashParams
-from pytest_mock import MockerFixture
 
 pytestmark = [pytest.mark.mpflash]
 
@@ -166,7 +168,7 @@ def test_ask_missing_params_no_interactivity(mocker: MockerFixture):
     # mocker.patch.dict("os.environ", {"GITHUB_ACTIONS": "false"})
     mocker.patch("mpflash.ask_input.config._interactive", False)
 
-    input = {
+    input: dict[str, Any] = {
         "versions": ["?"],
         "boards": ["?"],
         "clean": True,
@@ -339,6 +341,7 @@ def test_ask_missing_params_with_interactivity(
     check: dict,
     mocker: MockerFixture,
 ):
+    params: DownloadParams | FlashParams
     if download:
         params = DownloadParams(**input)
     else:

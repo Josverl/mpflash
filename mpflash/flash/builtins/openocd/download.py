@@ -12,7 +12,6 @@ import tempfile
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 from mpflash.errors import MPFlashError
 from mpflash.logger import log
@@ -68,7 +67,7 @@ def install_dir() -> Path:
     return platformdirs.user_cache_path("mpflash") / "tools" / "openocd" / OPENOCD_VERSION
 
 
-def _installed_executable() -> Optional[Path]:
+def _installed_executable() -> Path | None:
     root = install_dir()
     if not root.is_dir():
         return None
@@ -121,7 +120,7 @@ def _extract(archive: Path, dest: Path) -> None:
         if hasattr(tarfile, "data_filter"):
             tf.extractall(dest, filter="data")
         else:
-            tf.extractall(dest)  # noqa: S202 - members validated above
+            tf.extractall(dest)
 
 
 def _download(asset: _Asset, target: Path) -> None:

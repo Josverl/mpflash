@@ -1,8 +1,6 @@
 import functools
-import itertools
 import re
 from pathlib import Path
-from typing import Dict, List, Optional
 from urllib.parse import urljoin
 
 from loguru import logger as log
@@ -10,8 +8,6 @@ from rich.progress import track
 
 from mpflash.common import PORT_FWTYPES
 from mpflash.db.models import Firmware
-from mpflash.downloaded import clean_downloaded_firmwares
-from mpflash.errors import MPFlashError
 from mpflash.mpboard_id import known_ports
 from mpflash.versions import clean_version
 
@@ -47,7 +43,7 @@ def get_page(page_url: str) -> str:
 
 
 @functools.lru_cache(maxsize=500)
-def get_board_urls(page_url: str) -> List[Dict[str, str]]:
+def get_board_urls(page_url: str) -> list[dict[str, str]]:
     """
     Get the urls to all the board pages listed on this page.
     Assumes that all links to firmware  have "class": "board-card"
@@ -72,7 +68,7 @@ def get_board_urls(page_url: str) -> List[Dict[str, str]]:
     return [{"board": board, "url": page_url + board} for board in boards]  # type: ignore
 
 
-def board_firmware_urls(board_url: str, base_url: str, ext: str) -> List[str]:
+def board_firmware_urls(board_url: str, base_url: str, ext: str) -> list[str]:
     """
     Get the urls to all the firmware files for a board.
     Args:
@@ -98,14 +94,14 @@ def board_firmware_urls(board_url: str, base_url: str, ext: str) -> List[str]:
     )
     if "?" in base_url:
         base_url = base_url.split("?")[0]
-    links: List = [urljoin(base_url, tag.get("href")) for tag in tags]  # type: ignore
+    links: list = [urljoin(base_url, tag.get("href")) for tag in tags]  # type: ignore
     return links
 
 
 # boards we are interested in ( this avoids getting a lot of boards we don't care about)
 # The first run takes ~60 seconds to run for 4 ports , all boards
 # so it makes sense to cache the results and skip boards as soon as possible
-def get_boards(ports: List[str], boards: List[str], clean: bool) -> List[Firmware]:
+def get_boards(ports: list[str], boards: list[str], clean: bool) -> list[Firmware]:
     # sourcery skip: use-getitem-for-re-match-groups
     """
     Retrieves a list of firmware information for the specified ports and boards.
@@ -119,7 +115,7 @@ def get_boards(ports: List[str], boards: List[str], clean: bool) -> List[Firmwar
         List[FWInfo]: A list of firmware information for the specified ports and boards.
 
     """
-    board_urls: List[Firmware] = []
+    board_urls: list[Firmware] = []
     if ports is None:
         ports = known_ports()
     for port in ports:
@@ -139,7 +135,7 @@ def get_boards(ports: List[str], boards: List[str], clean: bool) -> List[Firmwar
             show_speed=False,
         ):
             # add a board to the list for each firmware found
-            firmware_urls: List[str] = []
+            firmware_urls: list[str] = []
             for ext in PORT_FWTYPES[port]:
                 firmware_urls += board_firmware_urls(board["url"], MICROPYTHON_ORG_URL, ext)
             for _url in firmware_urls:
@@ -171,7 +167,7 @@ def get_boards(ports: List[str], boards: List[str], clean: bool) -> List[Firmwar
     return board_urls
 
 
-def fetch_firmware_files(available_firmwares: List[Firmware], firmware_folder: Path, force: bool):
+def fetch_firmware_files(available_firmwares: list[Firmware], firmware_folder: Path, force: bool):
     # Just in time import
     import requests
 

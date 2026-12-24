@@ -4,7 +4,6 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import List
 from urllib.parse import unquote, urlparse
 
 import rich_click as click
@@ -258,15 +257,15 @@ DOWNLOAD_TIMEOUT = (10, 120)
 )
 @click.pass_context
 def cli_flash_board(ctx: click.Context, **kwargs) -> int:
-    import mpflash.download.jid as jid
-    import mpflash.mpboard_id as mpboard_id
+    from mpflash import mpboard_id
     from mpflash.ask_input import ask_missing_params
     from mpflash.connected import connected_ports_boards_variants
     from mpflash.db.models import Board
+    from mpflash.download import jid
     from mpflash.flash import flash_tasks
     from mpflash.flash.worklist import FlashTask, FlashTaskList, create_worklist
     from mpflash.list import show_mcus
-    from mpflash.mpremoteboard import MPRemoteBoard
+    from mpflash.remote_board import MPFRemoteBoard
 
     def _create_worklist_or_fail(*create_args, **create_kwargs) -> FlashTaskList:
         """Create a worklist and raise a user-friendly CLI error on invalid input."""
@@ -386,7 +385,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
                 source=source,
             )
 
-    def _create_direct_firmware_tasks(params: FlashParams, detected_boards: list[MPRemoteBoard]) -> FlashTaskList:
+    def _create_direct_firmware_tasks(params: FlashParams, detected_boards: list[MPFRemoteBoard]) -> FlashTaskList:
         """Create tasks for direct firmware without requiring a board database entry."""
         from fnmatch import fnmatch
 
@@ -409,7 +408,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
         tasks: FlashTaskList = []
 
         for serial in comports:
-            board = by_serial.get(serial) or MPRemoteBoard(serial)
+            board = by_serial.get(serial) or MPFRemoteBoard(serial)
             if params.ports and not board.port:
                 board.port = params.ports[0]
             if params.boards and params.boards[0] != "?" and not board.board_id:
@@ -501,7 +500,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
                 if direct_firmware.inferred_variant:
                     detected_id += f"-{direct_firmware.inferred_variant}"
                 log.info(f"Detected board ID {detected_id} from firmware path")
-    reflash_commands: List[str] = []
+    reflash_commands: list[str] = []
 
     # --erase and --format are mutually exclusive; only one makes sense at a time.
     if params.erase and params.format_fs:
@@ -519,7 +518,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
 
     # Detect connected boards if not specified,
     # and ask for input if boards cannot be detected
-    all_boards = []
+    all_boards: list[MPFRemoteBoard] = []
     if not params.boards and not direct_firmware:
         # nothing specified - detect connected boards
         # Respect an explicit --serial filter instead of scanning all ports.
@@ -554,17 +553,18 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
 
     # Ask for missing input if needed
     if direct_firmware:
-        params = ask_missing_params(
+        selected_params = ask_missing_params(
             params,
             ask_board=params.boards == ["?"] or params.variant == "?",
             ask_for_port=not params.ports,
             use_existing_port=True,
         )
     else:
-        params = ask_missing_params(params)
-    if not params:  # Cancelled by user
+        selected_params = ask_missing_params(params)
+    if not selected_params:  # Cancelled by user
         ctx.exit(2)
-    assert isinstance(params, FlashParams)
+    assert isinstance(selected_params, FlashParams)
+    params = selected_params
     board_specified = board_specified or board_selected_interactively
     if direct_firmware:
         direct_board_info = _direct_board_metadata(params)
@@ -714,7 +714,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
         if not comports:
             serial_filter = ", ".join(params.serial)
             raise click.UsageError(f"No serial ports matched: {serial_filter}. Check the port name, or use '--serial *' to auto-detect.")
-        connected_comports = [MPRemoteBoard(port, update=True) for port in comports]
+        connected_comports = [MPFRemoteBoard(port, update=True) for port in comports]
         tasks = _create_worklist_or_fail(
             params.versions[0],
             connected_comports=connected_comports,
@@ -740,7 +740,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
         )
     else:
         # Single serial port auto-detection
-        connected_comports = [MPRemoteBoard(params.serial[0])]
+        connected_comports = [MPFRemoteBoard(params.serial[0])]
         tasks = _create_worklist_or_fail(
             params.versions[0],
             connected_comports=connected_comports,
@@ -767,6 +767,7 @@ def cli_flash_board(ctx: click.Context, **kwargs) -> int:
         if direct_firmware and flash_method != FlashMethod.AUTO:
             from mpflash.flash.registry import get_backend
 
+            assert firmware_path is not None
             backend = get_backend(flash_method.value)
             if backend and backend.supported_formats and firmware_path.suffix.lower() not in backend.supported_formats:
                 raise click.UsageError(

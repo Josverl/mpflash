@@ -1,10 +1,6 @@
 # others
-import shutil
-from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
-from pytest_mock import MockerFixture
 
 from mpflash.versions import clean_version
 

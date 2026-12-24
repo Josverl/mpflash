@@ -14,23 +14,22 @@ hardcoded ``if mcu.port == "esp32"`` ladders.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import List, Optional, Type
 
 from mpflash.errors import MPFlashError
 from mpflash.flash.base import FlashBackend
 from mpflash.flash.context import Reason
 from mpflash.flash.services import default_services
 from mpflash.logger import log
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 # Map of name -> backend instance. Insertion order is preserved.
-_backends: "dict[str, FlashBackend]" = {}
+_backends: dict[str, FlashBackend] = {}
 
 # Tracks whether entry-point discovery has run.
 _entry_points_loaded = False
 
 
-def register(backend: FlashBackend | Type[FlashBackend]) -> FlashBackend:
+def register(backend: FlashBackend | type[FlashBackend]) -> FlashBackend:
     """Register a backend instance (or class — auto-instantiated).
 
     Re-registering the same ``name`` replaces the existing entry; this lets a
@@ -62,7 +61,7 @@ def discover_entry_points() -> None:
     _entry_points_loaded = True
 
     try:
-        from importlib.metadata import entry_points
+        from importlib.metadata import EntryPoints, entry_points
     except ImportError:  # pragma: no cover - Python <3.10 not supported
         return
 
@@ -70,7 +69,7 @@ def discover_entry_points() -> None:
         eps = entry_points(group="mpflash.flash_plugins")
     except TypeError:
         # Older importlib.metadata API — returns a dict-like.
-        eps = entry_points().get("mpflash.flash_plugins", [])  # type: ignore[assignment]
+        eps = entry_points().get("mpflash.flash_plugins", EntryPoints())  # type: ignore[assignment]
 
     for ep in eps:
         try:
@@ -84,7 +83,7 @@ def discover_entry_points() -> None:
             log.debug(f"Failed to register flash plugin {ep.name!r}: {exc}")
 
 
-def get_backends() -> List[FlashBackend]:
+def get_backends() -> list[FlashBackend]:
     """Return all registered backends (built-ins + plugins)."""
     # Ensure built-ins are imported (they register on import).
     import mpflash.flash.builtins  # noqa: F401
@@ -93,7 +92,7 @@ def get_backends() -> List[FlashBackend]:
     return list(_backends.values())
 
 
-def get_backend(name: str) -> Optional[FlashBackend]:
+def get_backend(name: str) -> FlashBackend | None:
     """Look up a backend by name; returns ``None`` if unknown."""
     if not _backends:
         get_backends()
@@ -101,9 +100,9 @@ def get_backend(name: str) -> Optional[FlashBackend]:
 
 
 def select_backend(
-    mcu: MPRemoteBoard,
+    mcu: MPFRemoteBoard,
     fw_file: Path,
-    requested_name: Optional[str] = None,
+    requested_name: str | None = None,
 ) -> FlashBackend:
     """Pick the right backend for ``mcu`` + ``fw_file``.
 
@@ -119,7 +118,7 @@ def select_backend(
     backends = get_backends()
     platform = default_services.current_platform()
 
-    def check_support(backend: FlashBackend) -> Optional[Reason]:
+    def check_support(backend: FlashBackend) -> Reason | None:
         try:
             return backend.supports(mcu, fw_file, platform)
         except Exception as exc:  # noqa: BLE001 - isolate failing backend plugins
@@ -137,7 +136,7 @@ def select_backend(
             raise MPFlashError(f"Backend {backend.name!r} cannot flash {mcu.board_id or mcu.port!r} with {fw_file.name}: {reason}")
         return backend
 
-    candidates: List[tuple[FlashBackend, Reason]] = []
+    candidates: list[tuple[FlashBackend, Reason]] = []
     for backend in sorted(backends, key=lambda b: b.priority, reverse=True):
         reason = check_support(backend)
         if reason is None:

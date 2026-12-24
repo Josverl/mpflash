@@ -1,5 +1,4 @@
 import json
-from typing import List
 
 import pytest
 from click.testing import CliRunner
@@ -27,7 +26,7 @@ pytestmark = pytest.mark.mpflash
         ("6", 0, ["list", "--reset"]),
     ],
 )
-def test_mpflash_list(id, ex_code, args: List[str], mocker: MockerFixture):
+def test_mpflash_list(id, ex_code, args: list[str], mocker: MockerFixture):
     m_list_mcus = mocker.patch("mpflash.connected.list_mcus", return_value=[], autospec=True)
     m_show_mcus = mocker.patch("mpflash.list.show_mcus", return_value=None, autospec=True)
 

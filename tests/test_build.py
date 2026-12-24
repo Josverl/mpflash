@@ -1,4 +1,3 @@
-from pathlib import Path
 import subprocess
 import types
 
@@ -6,10 +5,10 @@ import pytest
 
 from mpflash.build import (
     BuildManager,
+    _detect_port_from_board_id,
     _split_board_variant,
     build_firmware,
     clean_firmware,
-    _detect_port_from_board_id,
     get_build_unavailable_reason,
     get_port_preferred_suffixes,
     import_firmware_to_database,
@@ -299,9 +298,9 @@ def test_build_firmware_caches_preferred_suffix(tmp_path, mocker):
 
     fake_build_mod = types.ModuleType("mpbuild.build")
     fake_find_mod = types.ModuleType("mpbuild.find_boards")
-    fake_build_mod.build_board = mocker.Mock()
-    fake_build_mod.clean_board = mocker.Mock()
-    fake_find_mod.find_mpy_root = mocker.Mock(return_value=(mpy_root, None))
+    mocker.patch.object(fake_build_mod, "build_board", mocker.Mock(), create=True)
+    mocker.patch.object(fake_build_mod, "clean_board", mocker.Mock(), create=True)
+    mocker.patch.object(fake_find_mod, "find_mpy_root", mocker.Mock(return_value=(mpy_root, None)), create=True)
 
     mocker.patch.dict(
         "sys.modules",
@@ -329,8 +328,8 @@ def test_build_firmware_wraps_unexpected_errors(tmp_path, mocker):
 
     fake_build_mod = types.ModuleType("mpbuild.build")
     fake_find_mod = types.ModuleType("mpbuild.find_boards")
-    fake_build_mod.build_board = mocker.Mock(side_effect=RuntimeError("boom"))
-    fake_find_mod.find_mpy_root = mocker.Mock(return_value=(mpy_root, None))
+    mocker.patch.object(fake_build_mod, "build_board", mocker.Mock(side_effect=RuntimeError("boom")), create=True)
+    mocker.patch.object(fake_find_mod, "find_mpy_root", mocker.Mock(return_value=(mpy_root, None)), create=True)
 
     mocker.patch.dict(
         "sys.modules",
@@ -355,8 +354,8 @@ def test_clean_calls_clean_board(tmp_path, mocker):
     fake_build_mod = types.ModuleType("mpbuild.build")
     fake_find_mod = types.ModuleType("mpbuild.find_boards")
     fake_clean = mocker.Mock()
-    fake_build_mod.clean_board = fake_clean
-    fake_find_mod.find_mpy_root = mocker.Mock(return_value=(mpy_root, None))
+    mocker.patch.object(fake_build_mod, "clean_board", fake_clean, create=True)
+    mocker.patch.object(fake_find_mod, "find_mpy_root", mocker.Mock(return_value=(mpy_root, None)), create=True)
 
     mocker.patch.dict(
         "sys.modules",
@@ -378,8 +377,8 @@ def test_clean_raises_when_repo_not_found(tmp_path, mocker):
 
     fake_build_mod = types.ModuleType("mpbuild.build")
     fake_find_mod = types.ModuleType("mpbuild.find_boards")
-    fake_build_mod.clean_board = mocker.Mock()
-    fake_find_mod.find_mpy_root = mocker.Mock(side_effect=SystemExit())
+    mocker.patch.object(fake_build_mod, "clean_board", mocker.Mock(), create=True)
+    mocker.patch.object(fake_find_mod, "find_mpy_root", mocker.Mock(side_effect=SystemExit()), create=True)
 
     mocker.patch.dict(
         "sys.modules",

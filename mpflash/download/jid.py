@@ -1,5 +1,4 @@
 # Just In-time Download of firmware if not already available
-import warnings
 
 from loguru import logger as log
 

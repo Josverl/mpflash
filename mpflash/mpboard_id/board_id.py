@@ -2,8 +2,6 @@
 Translate board description to board designator
 """
 
-from typing import List, Optional
-
 from mpflash.db.models import Board
 from mpflash.errors import MPFlashError
 from mpflash.logger import log
@@ -39,11 +37,11 @@ def _find_board_id_by_description(
     *,
     descr: str,
     short_descr: str,
-    version: Optional[str] = None,
+    version: str | None = None,
     variant: str = "",
 ):
     short_descr = short_descr or ""
-    boards: List[Board] = []
+    boards: list[Board] = []
     version = clean_version(version) if version else "%"
     if "-preview" in version:
         version = version.replace("-preview", "%")

@@ -7,15 +7,14 @@ Board records are sourced from the MicroPython repository and imported into the
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import List, Optional, Tuple, cast
+from typing import cast
 
 from peewee import ModelSelect, fn
 
+from mpflash.db.models import Board, database
 from mpflash.errors import MPFlashError
 from mpflash.logger import log
 from mpflash.versions import clean_version
-
-from mpflash.db.models import Board, database
 
 
 def _ensure_database() -> None:
@@ -45,7 +44,7 @@ def known_ports(version: str = "") -> list[str]:
 def best_matching_port(
     port: str,
     family: str = "micropython",
-) -> Optional[str]:
+) -> str | None:
     """Resolve a reported platform name to a known MicroPython port.
 
     Firmware can report a more specific platform name than the corresponding
@@ -81,7 +80,7 @@ def _known_boards_query(port: str, versions: list[str] | None = None) -> ModelSe
     return qry
 
 
-def get_known_boards_for_port(port: str = "", versions: List[str] = []) -> list[Board]:
+def get_known_boards_for_port(port: str = "", versions: list[str] = []) -> list[Board]:
     """
     Returns a list of boards for the given port and version(s)
 
@@ -91,7 +90,7 @@ def get_known_boards_for_port(port: str = "", versions: List[str] = []) -> list[
     return list(_known_boards_query(port, versions))
 
 
-def known_stored_boards(port: str, versions: List[str] = []) -> List[Tuple[str, str]]:
+def known_stored_boards(port: str, versions: list[str] = []) -> list[tuple[str, str]]:
     """
     Returns a list of tuples with the description and board name for the given port and version
 
@@ -104,7 +103,7 @@ def known_stored_boards(port: str, versions: List[str] = []) -> List[Tuple[str, 
     return sorted({(f"{version} {board_id:<30} {description}", board_id) for version, board_id, description in rows})
 
 
-def known_board_variants_dict(port: str, versions: List[str] = []) -> dict[str, str]:
+def known_board_variants_dict(port: str, versions: list[str] = []) -> dict[str, str]:
     """
     Build a ``{board_id: variant_hint}`` dict for all boards matching port+versions.
 

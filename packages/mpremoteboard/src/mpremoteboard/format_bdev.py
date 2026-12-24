@@ -15,7 +15,7 @@ in a separate flash region and is left untouched.
 def _vfs():
     """Return the module providing the Vfs* classes (``vfs`` or legacy ``os``)."""
     try:
-        import vfs
+        import vfs  # type: ignore[import-not-found]  # MicroPython-only module
 
         return vfs
     except ImportError:
@@ -27,7 +27,7 @@ def _vfs():
 # (module, attribute, kwargs): the block-device factory each MicroPython port
 # exposes. Instantiated as ``module.attribute(**kwargs)``. Adding a new port is
 # a new entry here, not a port-name check elsewhere.
-_BDEV_FACTORIES = (
+_BDEV_FACTORIES = (  # type: tuple[tuple[str, str, dict[str, int]], ...]
     ("rp2", "Flash", {}),
     ("samd", "Flash", {}),
     ("nrf", "Flash", {}),
@@ -50,7 +50,7 @@ def _get_bdev():
         except Exception:
             pass
     try:
-        from flashbdev import bdev  # esp32 / esp8266
+        from flashbdev import bdev  # type: ignore[import-not-found]  # esp32 / esp8266
 
         return bdev
     except Exception:
@@ -81,7 +81,7 @@ def _target_mount(vfs):
 
     for point in ("/", "/flash"):
         try:
-            os.statvfs(point)
+            os.statvfs(point)  # type: ignore[attr-defined]
             return None, point
         except OSError:
             pass
@@ -139,7 +139,7 @@ def main():
         return
     for point in (mount_point, "/", "/flash"):
         try:
-            vfs.umount(point)
+            vfs.umount(point)  # type: ignore[attr-defined]
         except Exception:
             pass
     # ESP32 must release the old VFS object before formatting its block device.
@@ -148,13 +148,14 @@ def main():
 
     gc.collect()
     try:
-        if fs_cls is getattr(vfs, "VfsLfs2", None):
+        lfs2 = getattr(vfs, "VfsLfs2", None)
+        if lfs2 is not None and fs_cls is lfs2:
             fs_cls.mkfs(bdev, progsize=256)
             new_fs = fs_cls(bdev, progsize=256)
         else:
             fs_cls.mkfs(bdev)
             new_fs = fs_cls(bdev)
-        vfs.mount(new_fs, mount_point or "/")
+        vfs.mount(new_fs, mount_point or "/")  # type: ignore[attr-defined]
     except Exception as exc:
         print("FORMAT: failed:", exc)
         return

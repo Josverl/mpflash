@@ -3,6 +3,7 @@ Version handling for mpflash and micropython-stubber
 """
 
 from pathlib import Path
+from typing import cast
 
 from loguru import logger as log
 
@@ -93,7 +94,7 @@ def _version_cache():
     return Cache(str(Path(platformdirs.user_cache_dir("mpflash")) / "versions"))
 
 
-def _fetch_micropython_versions(minver: str, reverse: bool):
+def _fetch_micropython_versions(minver: str, reverse: bool) -> list[str]:
     """Read the micropython version tags from GitHub."""
     # Just in time import
     from packaging.version import parse
@@ -109,12 +110,12 @@ def _fetch_micropython_versions(minver: str, reverse: bool):
     return sorted(set(versions), reverse=reverse, key=lambda s: (not is_version(s), s))
 
 
-def micropython_versions(minver: str = "v1.20", reverse: bool = False, cache_it=True):
+def micropython_versions(minver: str = "v1.20", reverse: bool = False, cache_it=True) -> list[str]:
     """Get the list of micropython versions from github tags"""
     key = f"micropython_versions|{minver}|{reverse}"
     with _version_cache() as cache:
         if cache_it and (cached := cache.get(key)) is not None:
-            return cached
+            return cast(list[str], cached)
         try:
             versions = _fetch_micropython_versions(minver, reverse)
         except Exception as e:
@@ -126,7 +127,7 @@ def micropython_versions(minver: str = "v1.20", reverse: bool = False, cache_it=
             stale = cache.get(f"{key}|last")
             if stale is not None:
                 log.warning("Using cached MicroPython versions (could not reach GitHub)")
-                return stale
+                return cast(list[str], stale)
             return []
         if cache_it:
             cache.set(key, versions, expire=VERSION_CACHE_TTL_HOURS * 3600)

@@ -21,7 +21,7 @@ _IOCTL_BLOCK_ERASE = 6
 def _vfs():
     """Return the module providing ``mount``/``umount`` (``vfs`` or legacy ``os``)."""
     try:
-        import vfs
+        import vfs  # type: ignore[import-not-found]  # MicroPython-only module
 
         return vfs
     except ImportError:
@@ -33,7 +33,7 @@ def _vfs():
 # (module, attribute, kwargs): the block-device factory each MicroPython port
 # exposes. Instantiated as ``module.attribute(**kwargs)``. Adding a new port is
 # a new entry here, not a port-name check elsewhere.
-_BDEV_FACTORIES = (
+_BDEV_FACTORIES = (  # type: tuple[tuple[str, str, dict[str, int]], ...]
     ("rp2", "Flash", {}),
     ("samd", "Flash", {}),
     ("nrf", "Flash", {}),
@@ -56,7 +56,7 @@ def _get_bdev():
         except Exception:
             pass
     try:
-        from flashbdev import bdev  # esp32 / esp8266
+        from flashbdev import bdev  # type: ignore[import-not-found]  # esp32 / esp8266
 
         return bdev
     except Exception:
@@ -108,7 +108,7 @@ def main():
     print("ERASE: erased", count, "blocks")
     print("ERASE: resetting")
 
-    import machine
+    import machine  # type: ignore[import-not-found]  # MicroPython-only module
 
     # Reset (not machine.bootloader()) so the board reboots into MicroPython
     # with a fresh filesystem.

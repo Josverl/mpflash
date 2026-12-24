@@ -2,22 +2,23 @@
 CLI commands for pyOCD debug probe management and information.
 """
 
+from typing import Any
+
 import rich_click as click
+from loguru import logger as log
 from rich.console import Console
 from rich.table import Table
-from loguru import logger as log
 
 from mpflash.cli_group import cli
-from mpflash.errors import MPFlashError
 
 try:
-    from mpflash.flash.builtins.pyocd.flash import (
-        list_pyocd_probes,
-        pyocd_info,
-    )
     from mpflash.flash.builtins.pyocd.core import (
         get_pyocd_targets,
         is_pyocd_available,
+    )
+    from mpflash.flash.builtins.pyocd.flash import (
+        list_pyocd_probes,
+        pyocd_info,
     )
 
     PYOCD_AVAILABLE = True
@@ -86,7 +87,7 @@ def cli_list_probes(detect_targets: bool) -> int:
 
             if detect_targets:
                 try:
-                    detected = probe.detect_target_type()
+                    detected = probe.detect_target(auto_unlock=False)
                     if detected:
                         target_type = detected
                         status = "Target Detected"
@@ -95,6 +96,8 @@ def cli_list_probes(detect_targets: bool) -> int:
                 except Exception as e:
                     target_type = "Detection Failed"
                     status = f"Error: {str(e)[:30]}..."
+                finally:
+                    probe.disconnect()
             else:
                 status = "Not Checked"
 
@@ -126,7 +129,7 @@ def cli_pyocd_info() -> int:
     This command shows the current pyOCD status, available debug probes,
     and information about target support for SWD/JTAG programming.
     """
-    info = pyocd_info() if PYOCD_AVAILABLE else {"available": False}
+    info: dict[str, Any] = pyocd_info() if PYOCD_AVAILABLE else {"available": False}
 
     # PyOCD Installation Status
     console.print("[bold blue]PyOCD Installation Status[/bold blue]")
@@ -138,7 +141,7 @@ def cli_pyocd_info() -> int:
         return 1
 
     # Debug Probes
-    console.print(f"\n[bold blue]Connected Debug Probes[/bold blue]")
+    console.print("\n[bold blue]Connected Debug Probes[/bold blue]")
     probes = info.get("probes", [])
     if probes:
         for probe in probes:
@@ -149,7 +152,7 @@ def cli_pyocd_info() -> int:
         console.print("No debug probes found")
 
     # Supported Targets
-    console.print(f"\n[bold blue]Built-in Target Support[/bold blue]")
+    console.print("\n[bold blue]Built-in Target Support[/bold blue]")
     if PYOCD_AVAILABLE:
         targets = list_supported_targets()
         console.print(f"📋 {len(targets)} board mappings available")
@@ -163,10 +166,10 @@ def cli_pyocd_info() -> int:
         console.print(f"   RP2040 boards: {len(rp2040_boards)}")
         console.print(f"   SAMD boards: {len(samd_boards)}")
 
-        console.print(f"\n[dim]Note: ESP32/ESP8266 not supported (use esptool instead)[/dim]")
+        console.print("\n[dim]Note: ESP32/ESP8266 not supported (use esptool instead)[/dim]")
 
     # Usage Examples
-    console.print(f"\n[bold blue]Usage Examples[/bold blue]")
+    console.print("\n[bold blue]Usage Examples[/bold blue]")
     console.print("Flash with pyOCD (auto-detect probe and target):")
     console.print("  mpflash flash --method pyocd")
     console.print("\nFlash with specific probe:")
@@ -235,7 +238,7 @@ def cli_pyocd_targets(board_filter: str, target_filter: str) -> int:
         console.print(f"\n[green]Showing {len(filtered_targets)} of {len(targets)} supported targets[/green]")
 
         if board_filter or target_filter:
-            console.print(f"\nFilters applied:")
+            console.print("\nFilters applied:")
             if board_filter:
                 console.print(f"  Board: {board_filter}")
             if target_filter:

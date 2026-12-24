@@ -13,24 +13,23 @@ contribute additional activators by calling
 from __future__ import annotations
 
 import time
-from typing import Optional
 
 from mpflash.bootloader.detect import backend_for_port, in_bootloader
 from mpflash.bootloader.registry import get_activator, resolve_methods
 from mpflash.common import BootloaderMethod
 from mpflash.errors import MPFlashError
-from mpflash.logger import log
-from mpflash.mpremoteboard import MPRemoteBoard
 from mpflash.flash.base import FlashBackend
+from mpflash.logger import log
+from mpflash.remote_board import MPFRemoteBoard
 
 
 def enter_bootloader(
-    mcu: MPRemoteBoard,
+    mcu: MPFRemoteBoard,
     method: BootloaderMethod = BootloaderMethod.MPY,
     timeout: int = 10,
     wait_after: int = 2,
     *,
-    backend: Optional[FlashBackend] = None,
+    backend: FlashBackend | None = None,
 ) -> bool:
     """Put the board into bootloader mode.
 
@@ -87,7 +86,7 @@ def enter_bootloader(
         serialport = mcu.serialport
         if serialport and serialport.lower() != "auto":
             try:
-                connected = {port.casefold() for port in MPRemoteBoard.connected_comports()}
+                connected = {port.casefold() for port in MPFRemoteBoard.connected_comports()}
             except OSError:
                 connected = {serialport.casefold()}
             if serialport.casefold() not in connected:

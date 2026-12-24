@@ -6,20 +6,32 @@ set windows-shell := ["pwsh.exe", "-NoLogo", "-Command"]
 help:
   @just --list
 
-# install project in edi mode and install dev dependencies
+# install workspace projects in editable mode and install test dependencies
 sync: 
-  uv sync --extra dev,test,pyocd
+  uv sync --extra test --extra pyocd
 
 init:
   @just sync
 
-# run full pytest suite
-test: 
-  uv run pytest -v
+# run all workspace tests without publishing either package
+test:
+  uv run --extra test --extra pyocd pytest tests packages/mpremoteboard/tests
+
+# run only the MPFlash test suite against the local workspace package
+test-mpflash:
+  uv run --extra test --extra pyocd pytest tests
+
+# run standalone package tests in an isolated environment
+test-mpremoteboard:
+  uv run --isolated --package mpremoteboard --with pytest pytest -c packages/mpremoteboard/pyproject.toml packages/mpremoteboard/tests
 
 # run the performance benchmarks (measured by CodSpeed in CI)
 bench:
   uv run pytest benchmarks --codspeed
+
+# build and test the standalone package from its wheel, outside the workspace
+test-mpremoteboard-wheel: build-mpremoteboard
+  uv run --isolated --no-project python -c "import glob, subprocess; wheel = glob.glob('dist/mpremoteboard/mpremoteboard-*.whl')[0]; subprocess.run(['uv', 'run', '--isolated', '--no-project', '--with', wheel, '--with', 'pytest', 'pytest', '-c', 'packages/mpremoteboard/pyproject.toml', 'packages/mpremoteboard/tests'], check=True)"
 
 # create coverage report, build html report
 coverage:
@@ -28,39 +40,46 @@ coverage:
   start coverage/index.html
 
 # Build a new board databases update from the specified MicroPython repository
-gather-boards mpy="../micropython-stubs/repos/micropython": 
+gather-boards mpy="../micropython": 
   uv run python mpflash\db\gather_boards.py --mpy-path {{mpy}}
 
 # bump mpflash's version [major, minor, patch, stable, alpha, beta, rc, post, dev]
 bump bump="patch":
   uv version --bump {{bump}}
 
-# build the project for distribution
-build:
-  uv build
+# build both workspace distributions into separate directories
+build: build-mpremoteboard build-mpflash
+
+# build only MPFlash, validating its published dependency metadata
+build-mpflash:
+  uv run --isolated --no-project python -c "import shutil; shutil.rmtree('dist/mpflash', ignore_errors=True)"
+  uv build --package mpflash --no-sources --out-dir dist/mpflash
+
+# build only the standalone board package
+build-mpremoteboard:
+  uv run --isolated --no-project python -c "import shutil; shutil.rmtree('dist/mpremoteboard', ignore_errors=True)"
+  uv build --package mpremoteboard --no-sources --out-dir dist/mpremoteboard
+
+# test both local wheels without publishing them
+check-packages: build test-mpremoteboard-wheel
+  uv run --isolated --no-project python -c "import glob, subprocess; wheel = glob.glob('dist/mpflash/mpflash-*.whl')[0]; result = subprocess.run(['uv', 'run', '--isolated', '--no-project', '--find-links', 'dist/mpremoteboard', '--with', wheel, 'mpflash', '--version'], check=True, capture_output=True, text=True); print(f'Verified {result.stdout.strip()} using local mpremoteboard wheel')"
 
 # -----------------------------------------------------------------------------------------------
 # Release process
-# Pushing a `v*` tag triggers .github/workflows/release.yml, which builds the sdist + wheel,
-# publishes to PyPI using trusted publishing (OIDC, no token) and creates a GitHub release
-# with auto-generated notes. Use `just release` to cut a release; do not publish manually.
+# Package-specific tags trigger the GitHub release workflow; nothing is published locally.
+# Commit the desired versions and all other changes before running a publish recipe.
 # -----------------------------------------------------------------------------------------------
+publish: publish-mpflash
 
-# run tests, bump the version, then commit, tag and push - triggering the PyPI release
-# bump = major | minor | patch (default) | stable | alpha | beta | rc | post | dev
-[confirm("Run tests, bump the version and push a new tag? This triggers a PyPI release. Continue?")]
-release bump="patch":
-  uv run pytest
-  uv version --bump {{bump}}
-  git add pyproject.toml uv.lock
-  git commit -m "Release v$(uv version --short)"
-  git tag -a "v$(uv version --short)" -m "Release v$(uv version --short)"
-  git push --follow-tags --force
+# Push the committed MPFlash version tag; a compatible mpremoteboard must be on PyPI.
+[confirm("Push the mpflash release tag and trigger GitHub Actions?")]
+publish-mpflash:
+  uv run --isolated --no-project python scripts/release.py mpflash
 
-# manual fallback: publish to PyPI directly (normally handled by GitHub Actions on tag push)
-[confirm("Are you sure you want to publish to PyPI directly? This is normally handled by GitHub Actions on tag push. Continue?")]
-publish : build
-  uv publish
+# Push the committed standalone package version tag.
+[confirm("Push the mpremoteboard release tag and trigger GitHub Actions?")]
+publish-mpremoteboard:
+  uv run --isolated --no-project python scripts/release.py mpremoteboard
 
 # delete and regen the lockfile - useful in merge conficts
 lock:
@@ -91,5 +110,3 @@ hil_esptool_esp32:
 #   print('Hello from python!')
 #   from pathlib import Path
 #   print(f'Current directory: {Path.cwd()}')
-
-

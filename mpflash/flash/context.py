@@ -9,12 +9,12 @@ esptool.
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 if TYPE_CHECKING:
     from mpflash.common import BootloaderMethod
     from mpflash.flash.services import FlashServices
-    from mpflash.mpremoteboard import MPRemoteBoard
+    from mpflash.remote_board import MPFRemoteBoard
 
 
 class Platform(str, Enum):
@@ -36,11 +36,11 @@ class FlashContext:
     bootloader entry, wait-for-restart and platform detection.
     """
 
-    mcu: "MPRemoteBoard"
+    mcu: "MPFRemoteBoard"
     fw_file: Path
     erase: bool = False
     bootloader: Optional["BootloaderMethod"] = None
-    options: Dict[str, Any] = field(default_factory=dict)
+    options: dict[str, Any] = field(default_factory=dict)
     services: Optional["FlashServices"] = None
 
 
@@ -53,7 +53,7 @@ class FlashResult:
     """
 
     success: bool
-    mcu: Optional["MPRemoteBoard"] = None
+    mcu: Optional["MPFRemoteBoard"] = None
     backend: str = ""
     message: str = ""
 

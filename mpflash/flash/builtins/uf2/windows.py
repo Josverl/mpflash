@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import time
 from pathlib import Path
-from typing import Optional
 
 import psutil
 from rich.progress import track
@@ -13,7 +12,7 @@ from rich.progress import track
 from .boardid import get_board_id
 
 
-def wait_for_UF2_windows(board_id: str, s_max: int = 10) -> Optional[Path]:
+def wait_for_UF2_windows(board_id: str, s_max: int = 10) -> Path | None:
     """Wait for the MCU to mount as a drive"""
 
     if s_max < 1:

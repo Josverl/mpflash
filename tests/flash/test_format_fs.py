@@ -10,7 +10,7 @@ from mpflash.flash.format_fs import (
     FORMAT_SCRIPT,
     format_filesystem,
 )
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 pytestmark = pytest.mark.mpflash
 
@@ -114,7 +114,7 @@ def test_get_bdev_polls_port_factory(monkeypatch):
 
     sentinel = object()
     fake = types.ModuleType("mimxrt")
-    fake.Flash = lambda: sentinel
+    monkeypatch.setattr(fake, "Flash", lambda: sentinel, raising=False)
     monkeypatch.setitem(sys.modules, "mimxrt", fake)
 
     assert _load_format_bdev_namespace()["_get_bdev"]() is sentinel
@@ -127,7 +127,7 @@ def test_get_bdev_falls_back_to_flashbdev(monkeypatch):
 
     sentinel = object()
     fake = types.ModuleType("flashbdev")
-    fake.bdev = sentinel
+    monkeypatch.setattr(fake, "bdev", sentinel, raising=False)
     monkeypatch.setitem(sys.modules, "flashbdev", fake)
 
     assert _load_format_bdev_namespace()["_get_bdev"]() is sentinel
@@ -135,7 +135,7 @@ def test_get_bdev_falls_back_to_flashbdev(monkeypatch):
 
 def test_main_releases_mounted_fs_before_mkfs():
     """The old VFS object must be collected before formatting its block device."""
-    events = []
+    events: list[tuple[object, ...]] = []
 
     class _MountedFs:
         def __repr__(self):
@@ -155,7 +155,7 @@ def test_main_releases_mounted_fs_before_mkfs():
 
     class _Vfs:
         VfsLfs2 = _FormattingLfs2
-        mounted = mounted_fs
+        mounted: _MountedFs | None = mounted_fs
 
         @classmethod
         def mount(cls, *args):
@@ -181,7 +181,7 @@ def test_main_releases_mounted_fs_before_mkfs():
 
 
 def _fakeboard(port="rp2", serialport="COM42"):
-    board = MPRemoteBoard(serialport)
+    board = MPFRemoteBoard(serialport)
     board.connected = True
     board.port = port
     board.board_id = "RPI_PICO"
