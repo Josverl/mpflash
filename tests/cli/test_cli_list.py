@@ -43,6 +43,19 @@ def test_mpflash_list(id, ex_code, args: list[str], mocker: MockerFixture):
         m_show_mcus.assert_not_called()
 
 
+def test_mpflash_list_probes_explicit_unenumerated_device(mocker: MockerFixture):
+    mocker.patch("mpflash.common.platform.system", return_value="Linux")
+    mocker.patch("mpflash.common.list_ports.comports", return_value=[])
+    probe = mocker.patch("mpflash.connected.MPFRemoteBoard.get_mcu_info", autospec=True)
+
+    result = CliRunner().invoke(cli_main.cli, ["list", "--serial", "/dev/pts/1", "--json", "--no-reset"])
+
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)[0]["serialport"] == "/dev/pts/1"
+    assert probe.call_count == 1
+    assert probe.call_args.args[0].serialport == "/dev/pts/1"
+
+
 def test_mpflash_list_reset_family_specific_commands(mocker: MockerFixture):
     class _Mcu:
         def __init__(self, family):

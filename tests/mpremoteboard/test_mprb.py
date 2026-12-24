@@ -175,6 +175,7 @@ def test_mpremoteboard_list(expected, comports, mocker: MockerFixture):
     [
         ("COM20"),
         ("AUTO"),
+        ("/dev/pts/1"),
         (""),
     ],
 )

@@ -128,6 +128,9 @@ You can use the `--serial` option to select a specific serial port(s) to flash,
 Or you can use the `--ignore` option to ignore a specific serial port(s).  
 
 Either option can be specified multiple times, can be globs (e.g. COM*) or exact port names (e.g. /dev/ttyUSB0).
+On Linux, explicitly named `/dev/` paths are also tried when they are not
+enumerated by pySerial, such as `mpflash list --serial /dev/pts/1`.
+Wildcard selections still match enumerated ports only.
 To permenently ignore a port, you can set the `MPFLASH_IGNORE` environment variable to a space-separated list of serial ports or globs.
 
 In addition there is a --bluetooth option to simplify ignoring bluetooth ports, where the default is to ignore bluetooth ports.

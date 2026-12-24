@@ -175,6 +175,13 @@ def filtered_portinfos(
     if include != ["*"]:
         # if there are explicit ports to include, add them to the list
         explicit = [p for p in list_ports.comports() if any(fnmatch.fnmatch(p.device, i) for i in include)]
+        if platform.system() == "Linux":
+            # Pseudo-terminals and some device aliases are not enumerated by pySerial.
+            devices = {p.device for p in explicit}
+            for name in include:
+                if name.startswith("/dev/") and not glob.has_magic(name) and name not in devices:
+                    explicit.append(ListPortInfo(name, skip_link_detection=True))
+                    devices.add(name)
         log.trace(f"explicit: {[p.device for p in explicit]}")
         if ignore == []:
             # if nothing to ignore, just use the explicit list as a sinple sane default

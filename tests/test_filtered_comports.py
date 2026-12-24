@@ -149,6 +149,33 @@ def test_skip_bogus_comports_linux(mocker):
 
 
 @pytest.mark.parametrize(
+    "include, ignore, expected",
+    [
+        (["/dev/pts/1"], [], ["/dev/pts/1"]),
+        (["/dev/pts/1", "/dev/pts/1"], [], ["/dev/pts/1"]),
+        (["/dev/pts/1", "/dev/pts/2"], [], ["/dev/pts/1", "/dev/pts/2"]),
+        (["/dev/pts/1"], ["/dev/pts/*"], ["/dev/pts/1"]),
+        (["/dev/pts/*"], [], []),
+        ([], [], []),
+    ],
+)
+def test_explicit_unenumerated_linux_device(include, ignore, expected, mocker):
+    mocker.patch("mpflash.common.platform.system", return_value="Linux")
+    mocker.patch("mpflash.common.list_ports.comports", return_value=[])
+
+    assert [port.device for port in filtered_portinfos(include=include, ignore=ignore)] == expected
+
+
+def test_explicit_enumerated_linux_device_is_not_duplicated(mocker):
+    port = ListPortInfo("/dev/ttyACM0", skip_link_detection=True)
+    port.location = "1-1"
+    mocker.patch("mpflash.common.platform.system", return_value="Linux")
+    mocker.patch("mpflash.common.list_ports.comports", return_value=[port])
+
+    assert filtered_portinfos(include=[port.device]) == [port]
+
+
+@pytest.mark.parametrize(
     "mock_os,exp, ser_port, mock_ports",
     [
         ("Darwin", 0, "/dev/tty.debug-console", macos_ports_json),
