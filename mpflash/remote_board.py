@@ -8,7 +8,7 @@ from typing import ClassVar
 import mpremoteboard as _core
 from mpremoteboard import DEFAULT_TIMEOUT, MPRemoteBoardError
 from mpremoteboard import MPRemoteBoard as _MPRemoteBoard
-from tenacity import retry, stop_after_attempt, wait_fixed
+from tenacity import Retrying, stop_after_attempt, wait_fixed
 
 from mpflash.errors import MPFlashError
 from mpflash.logger import log
@@ -85,9 +85,9 @@ class MPFRemoteBoard(_MPRemoteBoard):
         """Read optional board metadata with MPFlash's historical reset default."""
         super().get_board_info_toml(timeout, resume=resume)
 
-    @retry(stop=stop_after_attempt(RETRIES), wait=wait_fixed(1))
     def mip_install(self, name: str) -> bool:
-        return super().mip_install(name)
+        """Install a package with retries on exceptions."""
+        return Retrying(stop=stop_after_attempt(RETRIES), wait=wait_fixed(1))(super().mip_install, name)
 
     def _prepare_restart_wait(self) -> None:
         self._usbipd_executable = None

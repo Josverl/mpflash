@@ -31,7 +31,7 @@ HERE = Path(__file__).parent
 
 OK = 0
 ERROR = -1
-ON_WSL2 = bool(sys.platform == "linux" and Path("/proc/version").exists() and "microsoft" in Path("/proc/version").read_text().lower())
+ON_WSL2: bool = (sys.platform == "linux" and Path("/proc/version").exists() and "microsoft" in Path("/proc/version").read_text().lower())
 
 DEFAULT_TIMEOUT = 4 if ON_WSL2 else 2
 _T = TypeVar("_T")
@@ -366,11 +366,11 @@ class MPRemoteBoard:
         # now we know the board is connected
         self.connected = True
 
-    def _resolve_port(self, port: str, _family: str) -> str:
+    def _resolve_port(self, port: str, family: str) -> str:
         """Return a package-neutral port identifier."""
         return port
 
-    def _resolve_board_identity(self, _info: dict) -> None:
+    def _resolve_board_identity(self, info: dict) -> None:
         """Hook for applications to enrich the board identity."""
 
     def _apply_board_info_toml(self) -> None:

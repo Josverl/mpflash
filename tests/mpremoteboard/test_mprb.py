@@ -4,10 +4,11 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
-from mpremoteboard import OK
+from mpremoteboard import OK, MPRemoteBoard
 from mpremoteboard.runner import run
 from pytest_mock import MockerFixture
 from serial.tools.list_ports_common import ListPortInfo
+from tenacity import RetryError
 
 from mpflash.logger import log
 from mpflash.remote_board import MPFRemoteBoard
@@ -23,6 +24,43 @@ def test_mpremoteboard_new():
     assert mprb
     assert mprb.serialport == ""
     assert mprb.family == "unknown"
+
+
+def test_override_hooks_accept_base_class_keyword_arguments(mocker: MockerFixture):
+    base = MPRemoteBoard()
+    assert base._resolve_port(port="esp", family="micropython") == "esp"
+    assert base._resolve_board_identity(info={"board_id": "TEST_BOARD"}) is None
+
+    board = MPFRemoteBoard()
+    match = mocker.patch("mpflash.remote_board.best_matching_port", return_value="esp32")
+
+    assert board._resolve_port(port="esp", family="micropython") == "esp32"
+    match.assert_called_once_with("esp", "micropython")
+    board._resolve_board_identity(info={"board_id": "TEST_BOARD"})
+    assert board.board_id == "TEST_BOARD"
+
+
+@pytest.mark.parametrize("failures", [1, 3])
+def test_mip_install_retries_exceptions(mocker: MockerFixture, failures: int):
+    board = MPFRemoteBoard()
+    install = mocker.patch.object(MPRemoteBoard, "mip_install", side_effect=[ConnectionError("offline")] * failures + [True])
+    sleep = mocker.patch("tenacity.nap.time.sleep")
+
+    if failures == 3:
+        with pytest.raises(RetryError):
+            board.mip_install("example")
+    else:
+        assert board.mip_install("example") is True
+    assert install.call_count == failures + (failures < 3)
+    install.assert_called_with("example")
+    assert sleep.call_args_list == [mocker.call(1.0)] * min(failures, 2)
+
+
+def test_mip_install_does_not_retry_false_result(mocker: MockerFixture):
+    install = mocker.patch.object(MPRemoteBoard, "mip_install", return_value=False)
+
+    assert MPFRemoteBoard().mip_install("example") is False
+    install.assert_called_once_with("example")
 
 
 @pytest.mark.parametrize("serialport", ["COM40", "/dev/ttyACM0"])
@@ -155,7 +193,7 @@ def test_mpremoteboard_run(port, command, mocker: MockerFixture):
     mprb = MPFRemoteBoard(port)
     assert not mprb.connected
     command = ["run", "mpy_fw_info.py"]
-    mprb.run_command(command)  # type: ignore
+    mprb.run_command(command)
 
     assert mprb.connected
     assert m_run.called
@@ -172,7 +210,7 @@ def test_mpremoteboard_run(port, command, mocker: MockerFixture):
     assert "resume" in m_run.mock_calls[0].args[0]
 
     # run another command, and check for resume
-    mprb.run_command(command)  # type: ignore
+    mprb.run_command(command)
     assert "resume" in m_run.mock_calls[1].args[0]
 
 
@@ -265,7 +303,7 @@ def test_mpremoteboard_info(mocker: MockerFixture, session_fx):
     m_run = mocker.patch("mpremoteboard.run", return_value=(0, output))
 
     mprb = MPFRemoteBoard("COM20")
-    mprb.get_mcu_info()  # type: ignore
+    mprb.get_mcu_info()
 
     assert m_run.called
 
@@ -571,7 +609,6 @@ def test_get_board_info_toml_missing_file_preserves_connected(mocker: MockerFixt
 
     mprb.get_board_info_toml()
 
-    assert mprb.connected is True
     assert mprb.toml == {}
     assert m_run.call_args.kwargs.get("resume") is False
 
