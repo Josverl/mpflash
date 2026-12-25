@@ -8,7 +8,9 @@ import re
 import sys
 import tempfile
 import time
+import warnings
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar, Protocol, TypeVar
 
@@ -38,6 +40,26 @@ _T = TypeVar("_T")
 ###############################################################################################
 
 
+class _UnsetType:
+    pass
+
+
+_UNSET = _UnsetType()
+
+
+def _resolve_soft_reset(
+    *,
+    soft_reset: bool | _UnsetType,
+    resume: bool | None | _UnsetType,
+) -> bool:
+    if not isinstance(resume, _UnsetType):
+        if not isinstance(soft_reset, _UnsetType):
+            raise TypeError("soft_reset and deprecated resume cannot be used together")
+        warnings.warn("resume is deprecated; use soft_reset instead", DeprecationWarning, stacklevel=3)
+        return False if resume is None else not resume
+    return False if isinstance(soft_reset, _UnsetType) else soft_reset
+
+
 class _BoardLogger(Protocol):
     def debug(self, message: Any, /) -> None: ...
 
@@ -53,45 +75,50 @@ class MPRemoteBoard:
 
     Subclasses can configure ``retry_policies`` with operation names mapped to
     ``(attempts, delay_seconds)`` pairs, and override the package-neutral
-    resolution and restart hooks.
+    resolution and restart hooks. Instances can override the retry policies.
     """
 
     _logger: ClassVar[_BoardLogger] = log
     retry_policies: ClassVar[dict[str, tuple[int, float]]] = {}
     _restart_probe_exceptions: ClassVar[tuple[type[BaseException], ...]] = (ConnectionError, MPRemoteBoardError)
+    _usbipd_executable: str | None = None
+    _usbipd_result: bool | None = None
 
-    def __init__(self, serialport: str = "", update: bool = False, *, location: str = ""):
+    def __init__(self, serialport: str = "", update: bool = False, *, location: str = "", usbipd: bool = True):
         """
         Initialize MPRemoteBoard object.
 
         Parameters:
         - serialport (str): The serial port to connect to. Default is an empty string.
         - update (bool): Whether to update the MCU information. Default is False.
+        - usbipd (bool): Reattach a missing USB device on WSL2 when available.
         """
         self._log = self._logger
         self._board_id = ""
+        self.instance_retry_policies: dict[str, tuple[int, float]] | None = None
 
         self.serialport: str = serialport
         self.firmware: dict[str, Any] = {}
 
-        self.connected = False
+        self.connected : bool = False
         self.path: Path | None = None
-        self.family = "unknown"
-        self.description = ""
-        self.version = ""
-        self.port = ""
-        self.sys_platform = ""
-        self.cpu = ""
-        self.arch = ""
-        self.mpy = ""
-        self.build = ""
-        self.softdevice = ""
-        self.location = location  # USB location
-        self.usb_manufacturer = ""
-        self.usb_product = ""
-        self.usb_description = ""
-        self.usb_serial_number = ""
-        self.serial_number = ""
+        self.family: str = "unknown"
+        self.description: str = ""
+        self.version: str = ""
+        self.port: str = ""
+        self.sys_platform: str = ""
+        self.cpu: str = ""
+        self.arch: str = ""
+        self.mpy: str = ""
+        self.build: str = ""
+        self.softdevice: str = ""
+        self.location: str = location  # USB location
+        self.usbipd: bool = usbipd
+        self.usb_manufacturer: str = ""
+        self.usb_product: str = ""
+        self.usb_description: str = ""
+        self.usb_serial_number: str = ""
+        self.serial_number: str = ""
         self.toml: dict[str, Any] = {}
 
         # For filesystem paths (UF2 volume paths), skip serial port lookup.
@@ -232,8 +259,9 @@ class MPRemoteBoard:
         return True
 
     def _with_retries(self, operation_name: str, operation: Callable[[], _T]) -> _T:
-        """Run an operation under the retry policy configured by a subclass."""
-        attempts, wait_seconds = self.retry_policies.get(operation_name, (1, 0.0))
+        """Run an operation under the board's effective retry policy."""
+        policies = self.instance_retry_policies if self.instance_retry_policies is not None else self.retry_policies
+        attempts, wait_seconds = policies.get(operation_name, (1, 0.0))
         if attempts < 1 or wait_seconds < 0:
             raise ValueError(f"Invalid retry policy for {operation_name!r}")
 
@@ -252,7 +280,8 @@ class MPRemoteBoard:
         timeout: int = DEFAULT_TIMEOUT,
         *,
         log_errors: bool = True,
-        soft_reset: bool = False,
+        soft_reset: bool | _UnsetType = _UNSET,
+        resume: bool | None | _UnsetType = _UNSET,
     ) -> None:
         """
         Get MCU information from the connected board.
@@ -261,17 +290,19 @@ class MPRemoteBoard:
         - timeout (int): The timeout value in seconds. Default is 2.
         - log_errors (bool): Whether to log command stderr/error output.
         - soft_reset (bool): Reset the interpreter before probing. Default False.
+        - resume (bool | None): Deprecated; use soft_reset instead.
 
         Raises:
         - ConnectionError: If failed to get mcu_info for the serial port.
         """
+        resolved = _resolve_soft_reset(soft_reset=soft_reset, resume=resume)
         self._with_retries(
             "get_mcu_info",
             lambda: self._probe_mcu_info(
                 timeout,
                 log_errors=log_errors,
-                soft_reset=soft_reset,
-                read_toml=self.get_board_info_toml,
+                soft_reset=resolved,
+                read_toml=partial(self.get_board_info_toml, soft_reset=resolved),
                 run_command=self.run_command,
             ),
         )
@@ -288,7 +319,7 @@ class MPRemoteBoard:
             timeout,
             log_errors=log_errors,
             soft_reset=soft_reset,
-            read_toml=self.get_board_info_toml_once,
+            read_toml=partial(self.get_board_info_toml_once, soft_reset=soft_reset),
             run_command=self.run_command_once,
         )
 
@@ -376,11 +407,18 @@ class MPRemoteBoard:
     def _apply_board_info_toml(self) -> None:
         """Hook for applications to apply package-specific TOML metadata."""
 
-    def get_board_info_toml(self, timeout: int = DEFAULT_TIMEOUT, *, soft_reset: bool = False) -> None:
+    def get_board_info_toml(
+        self,
+        timeout: int = DEFAULT_TIMEOUT,
+        *,
+        soft_reset: bool | _UnsetType = _UNSET,
+        resume: bool | None | _UnsetType = _UNSET,
+    ) -> None:
         """Read optional board metadata under the configured retry policy."""
+        resolved = _resolve_soft_reset(soft_reset=soft_reset, resume=resume)
         self._with_retries(
             "get_board_info_toml",
-            lambda: self._read_board_info_toml(timeout, soft_reset=soft_reset, run_command=self.run_command),
+            lambda: self._read_board_info_toml(timeout, soft_reset=resolved, run_command=self.run_command),
         )
 
     def get_board_info_toml_once(self, timeout: int = DEFAULT_TIMEOUT, *, soft_reset: bool = False) -> None:
@@ -483,7 +521,8 @@ class MPRemoteBoard:
         log_errors: bool = True,
         no_info: bool = False,
         timeout: int = 60,
-        soft_reset: bool = False,
+        soft_reset: bool | _UnsetType = _UNSET,
+        resume: bool | None | _UnsetType = _UNSET,
         **kwargs,
     ) -> tuple[int, list[str]]:
         """
@@ -495,9 +534,11 @@ class MPRemoteBoard:
         - no_info (bool): Whether to skip printing info. Default is False.
         - timeout (int): The timeout value in seconds. Default is 60.
         - soft_reset (bool): Reset the interpreter before running the command. Default False.
+        - resume (bool | None): Deprecated; use soft_reset instead.
         Returns:
         - bool: True if the command succeeded, False otherwise.
         """
+        resolved = _resolve_soft_reset(soft_reset=soft_reset, resume=resume)
         return self._with_retries(
             "run_command",
             lambda: self.run_command_once(
@@ -505,7 +546,7 @@ class MPRemoteBoard:
                 log_errors=log_errors,
                 no_info=no_info,
                 timeout=timeout,
-                soft_reset=soft_reset,
+                soft_reset=resolved,
                 **kwargs,
             ),
         )
@@ -579,19 +620,45 @@ class MPRemoteBoard:
 
     def _prepare_restart_wait(self) -> None:
         """Hook for integrations to prepare board-specific restart handling."""
+        self._usbipd_executable = None
+        self._usbipd_result = None
+        if ON_WSL2 and self._usbipd_enabled():
+            from .usbipd import find_usbipd
+
+            self._usbipd_executable = find_usbipd()
+
+    def _usbipd_enabled(self) -> bool:
+        """Return whether automatic WSL2 reattachment is enabled."""
+        return self.usbipd
 
     def _on_restart_port_status(self, port_available: bool) -> None:
         """Hook called after checking whether the serial port has returned."""
+        if self._usbipd_executable and not port_available and self._usbipd_result is None:
+            from .usbipd import reattach_usbipd_device
+
+            self._usbipd_result = reattach_usbipd_device(
+                vid=self.vid,
+                pid=self.pid,
+                serial_number=self.serial_number,
+                executable=self._usbipd_executable,
+            )
 
     def _on_restart_wait_timeout(self) -> None:
         """Hook called when the board does not return before the timeout."""
+        if self._usbipd_executable and not self._refresh_serialport():
+            identity = f"{self.vid:04x}:{self.pid:04x}"
+            if self.serial_number:
+                identity += f" serial {self.serial_number}"
+            self._log.warning(
+                f"USB device {identity} did not return to WSL2. Run 'usbipd list', then 'usbipd attach --wsl --busid <BUSID>'."
+            )
 
     def to_dict(self) -> dict:
         """
-        Serialize the MPRemoteBoard object to JSON, including all attributes and readable properties.
+        Serialize board attributes and readable properties.
 
         Returns:
-        - str: A JSON string representation of the object.
+        - dict: Board data suitable for JSON serialization.
         """
 
         def get_properties(obj):
@@ -601,6 +668,8 @@ class MPRemoteBoard:
         # Combine instance attributes, readable properties, and private attributes
         data = {**self.__dict__, **get_properties(self)}
         data.pop("_log", None)
+        data.pop("instance_retry_policies", None)
+        data.pop("usbipd", None)
 
         # remove the path and firmware attibutes from the json output as they are always empty
         del data["_board_id"]  # dup of board_id

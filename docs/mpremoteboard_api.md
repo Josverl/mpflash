@@ -4,7 +4,7 @@ The standalone `mpremoteboard` distribution provides serial discovery, raw
 MicroPython board metadata, and `mpremote` command execution without importing
 MPFlash, its firmware database, or its CLI configuration. MPFlash uses the
 `mpflash.remote_board` integration adapter for enriched board identity and
-legacy reset/retry defaults. The standalone distribution is buildable from the
+retry defaults. The standalone distribution is buildable from the
 workspace; its publication is tracked separately.
 
 Use `mpremoteboard.MPRemoteBoard` for the published lightweight API. MPFlash
@@ -23,7 +23,7 @@ board matching and historical behavior.
 **Standalone `MPRemoteBoard`** (source:
 [packages/mpremoteboard/src/mpremoteboard/__init__.py](../packages/mpremoteboard/src/mpremoteboard/__init__.py))
 
-- **`__init__(serialport: str = "", update: bool = False, *, location: str = "")`**
+- **`__init__(serialport: str = "", update: bool = False, *, location: str = "", usbipd: bool = True)`**
 	- Prepares a board handle for a given serial port; optionally calls
 		`get_mcu_info()` immediately to populate metadata. Captures VID/PID when
 		available and records USB location hints.
@@ -40,7 +40,11 @@ board matching and historical behavior.
 		to reset explicitly.
 - **`get_board_info_toml(timeout: int = DEFAULT_TIMEOUT)`**
 	- Reads `:board_info.toml` from the device (if present) and parses it into
-		`self.toml`, enabling access to optional metadata downstream.
+		`self.toml`, enabling access to optional metadata downstream. A direct
+		read does not change `board_id`.
+- **`get_mcu_info_once(timeout=DEFAULT_TIMEOUT, *, log_errors=True, soft_reset=False)`**
+	- Probes firmware and optional board metadata once, without retrying either
+		command. `soft_reset` applies to both.
 - **`set_board_info_toml(timeout: int = 1)`**
 	- Writes the current `self.toml` back to the device as `board_info.toml`,
 		useful for persisting calibrated or provisioning data on the board.
@@ -61,6 +65,9 @@ board matching and historical behavior.
 - **`wait_for_restart(timeout: int = 10)`**
 	- Wait loop that polls for MCU availability after a reset or
 		install, exiting early when communication is restored.
+		On WSL2 it can reattach a previously shared USB device with usbipd;
+		pass `usbipd=False` to the constructor to disable this. MPFlash's
+		`--no-usbipd` setting also disables reattachment.
 - **`disconnect() -> bool`**
 	- Issues `mpremote disconnect` when a port is known, clears connection state,
 		and reports success.
@@ -219,26 +226,25 @@ print(rc, "".join(lines))
 ### MPFlash integration adapter
 
 MPFlash's internal `MPFRemoteBoard` subclass adds database-backed board
-ID/port matching, applies MPFlash-specific `board_info.toml` overrides, and
-configures retry/reset policies through the package's extension points. The
-package owns probing, retries, command execution, and restart polling; the
-subclass supplies only MPFlash-specific matching, TOML, logging, and WSL2
+ID/port matching and configures retry policies through the package's extension
+points. The package owns probing, retries, command execution, and restart polling; the
+subclass supplies only MPFlash-specific matching, logging, and WSL2
 configuration. Import the published board API from `mpremoteboard`;
 `mpflash.mpremoteboard` is no longer provided.
 
 ### Notes
 
 - Most commands rely on `mpremote` being available in the active environment.
+- During either MCU probe, both board classes use a nonempty
+	`[mpflash].board_id` from `board_info.toml` in preference to the detected ID.
 - The MPFlash adapter retries `get_mcu_info()` and `run_command()` up to three
 	times for compatibility. The standalone package leaves retry policy to its
 	consumer.
-- Both APIs require mpremote 1.30 and use `soft_reset` to request an explicit
-	reset. The MPFlash adapter probes with `soft_reset=True` by default; the
-	standalone API uses `soft_reset=False`.
-- On the MPFlash adapter, `get_mcu_info(soft_reset=False)` skips the reset
-	for both the firmware probe and the optional `board_info.toml` read.
-	Direct calls to `get_board_info_toml()` still reset by default; pass
-	`soft_reset=False` to skip it.
-- The adapter accepts deprecated `resume`: `False` requests a reset, while
-	`True` or `None` preserves interpreter state. It cannot be combined with
-	`soft_reset`.
+- Both APIs require mpremote 1.30 and preserve interpreter state by default,
+	including for metadata probes and `board_info.toml` reads. Pass
+	`soft_reset=True` to reset explicitly; for `get_mcu_info` and
+	`get_mcu_info_once` it applies to both the firmware probe and the subsequent
+	TOML read. MPFlash previously reset these metadata operations by default.
+- Both board classes accept deprecated `resume`: `False` requests a reset,
+	while `True` or `None` preserves interpreter state. It cannot be combined
+	with `soft_reset`.

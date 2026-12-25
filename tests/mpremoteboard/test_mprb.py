@@ -355,7 +355,8 @@ def test_mpremoteboard_info(mocker: MockerFixture, session_fx):
     mprb.get_mcu_info()
 
     assert m_run.called
-    assert "soft-reset" in m_run.call_args_list[0].args[0]
+    assert m_run.call_count == 2
+    assert all("soft-reset" not in call.args[0] for call in m_run.call_args_list)
 
     assert mprb.family == "micropython"
     assert mprb.version == "1.23.0-preview"
@@ -684,12 +685,13 @@ def test_wait_for_restart_reattaches_with_usbipd_on_wsl2(mocker: MockerFixture, 
     )
 
 
-def test_wait_for_restart_respects_no_usbipd(mocker: MockerFixture, monkeypatch):
+@pytest.mark.parametrize(("config_enabled", "board_enabled"), [(False, True), (True, False)])
+def test_wait_for_restart_respects_no_usbipd(mocker: MockerFixture, monkeypatch, config_enabled: bool, board_enabled: bool):
     from mpflash.config import config
 
-    mprb = MPFRemoteBoard("/dev/ttyACM0")
+    mprb = MPFRemoteBoard("/dev/ttyACM0", usbipd=board_enabled)
     monkeypatch.setattr("mpremoteboard.ON_WSL2", True)
-    monkeypatch.setattr(config, "usbipd", False)
+    monkeypatch.setattr(config, "usbipd", config_enabled)
     find_usbipd = mocker.patch("mpremoteboard.usbipd.find_usbipd")
     mocker.patch("mpremoteboard.time.sleep")
     mocker.patch.object(MPFRemoteBoard, "get_mcu_info_once", autospec=True)
@@ -707,7 +709,7 @@ def test_get_board_info_toml_missing_file_preserves_connected(mocker: MockerFixt
     mprb.get_board_info_toml()
 
     assert mprb.toml == {}
-    assert m_run.call_args.kwargs.get("soft_reset") is True
+    assert m_run.call_args.kwargs.get("soft_reset") is False
 
 
 def test_get_board_info_toml_accepts_resume(mocker: MockerFixture):
