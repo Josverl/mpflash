@@ -405,7 +405,13 @@ class MPRemoteBoard:
         """Hook for applications to enrich the board identity."""
 
     def _apply_board_info_toml(self) -> None:
-        """Hook for applications to apply package-specific TOML metadata."""
+        """Apply board identity metadata from board_info.toml."""
+        mpflash_metadata = self.toml.get("mpflash")
+        if not isinstance(mpflash_metadata, dict):
+            return
+        board_id = mpflash_metadata.get("board_id")
+        if isinstance(board_id, str) and board_id.strip():
+            self.board_id = board_id.strip()
 
     def get_board_info_toml(
         self,
