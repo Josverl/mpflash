@@ -1,4 +1,9 @@
+import json
+
+import pytest
+
 from mpflash.db.loader import get_boards_hash, load_data_from_zip, load_jsonl_to_db, update_boards
+from mpflash.db.models import Firmware
 
 
 def test_load_data_from_zip(session_fx, mocker, pytestconfig):
@@ -55,6 +60,32 @@ def test_get_boards_hash(tmp_path, mocker):
     (tmp_path / "boards_hash.txt").write_text("abc123\n", encoding="utf-8")
 
     assert get_boards_hash() == "abc123"
+
+
+def test_load_jsonl_to_db_converts_legacy_records_and_updates(session_fx, tmp_path):
+    record = {
+        "variant": "LEGACY_BOARD",
+        "firmware": "https://example.com/legacy.bin",
+        "version": "v1.0.0",
+        "preview": True,
+        "filename": "esp32/legacy-jsonl.bin",
+        "build": "1",
+        "port": "esp32",
+    }
+    jsonl_file = tmp_path / "legacy.jsonl"
+    # the second line updates the record inserted by the first
+    jsonl_file.write_text("\n".join(json.dumps(r) for r in [record, record | {"build": "2"}]), encoding="utf-8")
+
+    assert load_jsonl_to_db(jsonl_file) == 2
+
+    fw = Firmware.get(Firmware.firmware_file == "esp32/legacy-jsonl.bin")
+    assert (fw.board_id, fw.version, fw.source) == ("LEGACY_BOARD", "v1.0.0-preview", "https://example.com/legacy.bin")
+    assert (str(fw.build), fw.custom) == ("2", False)
+
+
+def test_load_jsonl_to_db_missing_file(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        load_jsonl_to_db(tmp_path / "missing.jsonl")
 
 
 def test_load_jsonl_to_db(session_fx, mocker, pytestconfig):
