@@ -1,12 +1,8 @@
 # others
-import shutil
-from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
-from pytest_mock import MockerFixture
 
-from mpflash.versions import clean_version
+from mpflash.versions import clean_version, micropython_versions
 
 pytestmark = [pytest.mark.mpflash]
 
@@ -41,6 +37,19 @@ def test_clean_version_build(commit, build, expected):
 )
 def test_clean_version_flat_preview(input: str, expected: str):
     assert clean_version(input, drop_v=False, flat=True) == expected
+
+
+@pytest.mark.parametrize("stale, expected", [(["v1.24.0"], ["v1.24.0"]), (None, [])])
+def test_micropython_versions_offline(stale, expected, mocker):
+    """When GitHub cannot be reached, fall back to the last known versions."""
+    cache = mocker.MagicMock()
+    cache.__enter__.return_value = cache
+    cache.get.side_effect = lambda key: stale if key.endswith("|last") else None
+    mocker.patch("mpflash.versions._version_cache", return_value=cache)
+    mocker.patch("mpflash.versions._fetch_micropython_versions", side_effect=ConnectionError("offline"))
+
+    assert micropython_versions() == expected
+    cache.set.assert_not_called()
 
 
 def test_clean_version_stable():

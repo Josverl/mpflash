@@ -8,7 +8,6 @@ chooses pyOCD when the user explicitly passes ``--method pyocd``.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
 
 from mpflash.flash.base import FlashBackend
 from mpflash.flash.context import FlashContext, FlashResult, Platform, Reason
@@ -40,7 +39,7 @@ class PyOCDBackend(FlashBackend):
             return False
         return bool(is_pyocd_available())
 
-    def supports(self, mcu, fw_file: Path, platform: Platform) -> Optional[Reason]:
+    def supports(self, mcu, fw_file: Path, platform: Platform) -> Reason | None:
         # Skip the default port check (we don't declare a port set); still do
         # format / platform / dependency checks.
         suffix = fw_file.suffix.lower()

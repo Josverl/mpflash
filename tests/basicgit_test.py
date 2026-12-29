@@ -1,11 +1,10 @@
 import os
 import subprocess
-import sys
 from pathlib import Path
 from subprocess import CompletedProcess
+from unittest.mock import MagicMock
 
 import pytest
-from unittest.mock import MagicMock
 from pytest_mock import MockerFixture
 
 pytestmark = [pytest.mark.mpflash, pytest.mark.basicgit]
@@ -43,7 +42,7 @@ def test_git_clone_shallow(tmp_path):
 
 @pytest.mark.mocked
 def test_git_clone_fast(mocker: MockerFixture, tmp_path):
-    m_result = CompletedProcess(
+    m_result: CompletedProcess[str] = CompletedProcess(
         args=[
             "git",
             "clone",
@@ -182,9 +181,9 @@ def test_run_git_fails(mocker: MockerFixture):
 
     # fail to get tag
     mock_run_git.reset_mock()
-    r = git.get_local_tag()
+    tag = git.get_local_tag()
     mock_run_git.assert_called_once()
-    assert r is None
+    assert tag is None
 
     # fail to checkout tag
     mock_run_git.reset_mock()

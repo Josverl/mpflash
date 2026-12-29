@@ -39,7 +39,8 @@ dependencies = [
     "jsons>=1.6.3",
     "pywin32>=310; sys_platform == 'win32'",
     "loguru>=0.7.2",
-    "mpremote>=1.22.0",
+    "mpremote>=1.30.0rc0.post101,<1.31",
+    "mpremoteboard>=1.29.0",
     "packaging>=24.2",
     "platformdirs>=4.2.0",
     "psutil>=7.0.0,<8.0.0",
@@ -111,6 +112,10 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build]
 reproducible = true
+exclude = [
+    "/libs",
+    "/repos",
+]
 
 
 ############################################################
@@ -119,7 +124,8 @@ reproducible = true
 
 
 [tool.pyright]
-include = ["mpflash", "tests"]
+include = ["mpflash", "tests", "packages/mpremoteboard/src", "packages/mpremoteboard/tests"]
+extraPaths = ["packages/mpremoteboard/src"]
 exclude = [
     "**/.venv", "**/node_modules", "**/__pycache__", "**/.*",
 ]
@@ -129,6 +135,22 @@ ignore = [
 pythonVersion = "3.10"
 pythonPlatform = "All"
 typeCheckingMode = "basic" 
+
+[tool.mypy]
+python_version = "3.10"
+files = ["mpflash", "tests", "packages/mpremoteboard/src", "packages/mpremoteboard/tests"]
+mypy_path = ["$MYPY_CONFIG_FILE_DIR/packages/mpremoteboard/src", "$MYPY_CONFIG_FILE_DIR"]
+explicit_package_bases = true
+check_untyped_defs = true
+exclude = ["^mpflash/vendor/"]
+
+[[tool.mypy.overrides]]
+module = ["blkinfo.*", "diskcache.*", "esptool.*", "jsons.*", "pyocd.*", "win32com.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["mpflash.vendor.*"]
+follow_imports = "skip"
 
 ############################################################
 #                  PYTEST                                  #
@@ -161,6 +183,7 @@ markers = [
     "darwin: run test only on Mac",
     # Hardware-in-the-loop markers — see tests/hw/conftest.py.
     "hardware: hardware-in-the-loop tests (require physical board)",
+    "hw_mpremote: requires a serial MicroPython or CircuitPython board attached",
     "hw_uf2: requires a UF2-capable board attached",
     "hw_dfu: requires an STM32 board in DFU mode attached",
     "hw_esptool: requires an ESP32/ESP8266 board attached",
@@ -183,7 +206,6 @@ branch = true
 source = ["mpflash"]
 omit = [
     # micropython code
-    "mpflash/mpremoteboard/mpy_fw_info.py",
     # vendored 
     "mpflash/vendor/*",
     # pytest code
@@ -212,6 +234,9 @@ exclude_lines = [
     # Have to re-enable the standard pragma
     "pragma: no cover",
     "pragma: nocover",
+
+    # Only evaluated by type checkers, never at runtime
+    "if TYPE_CHECKING:",
 
     # Don't complain about missing debug-only code:
     "def __repr__",
@@ -300,12 +325,24 @@ ignore = [
     "F821",
     ]
 
+[tool.uv.workspace]
+members = ["packages/mpremoteboard"]
+
+[tool.uv.sources]
+mpremoteboard = { workspace = true }
+
 [dependency-groups]
 dev = [
     "keyring>=25.7.0",
     # filelock's security fixes require Python 3.11; run pre-commit separately on Python 3.10.
+    "mypy>=2.5.0",
     "pre-commit>=4.6.2 ; python_full_version >= '3.11'",
+    "pyright>=1.1.414",
     "pytest>=8.4.1",
     "pytest-mock>=3.15.0",
     "ruff>=0.17.6",
+    "types-peewee>=4.5.3.20261217",
+    "types-psutil>=7.2.2.20261223",
+    "types-pyserial>=3.5.0.20261223",
+    "types-requests>=2.33.0.20261030",
 ]

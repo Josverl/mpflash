@@ -1,22 +1,29 @@
 ## MPRemoteBoard API
 
-`mpremoteboard` provides a resilient interface around `mpremote` for discovering
-connected boards, reading firmware metadata, and executing commands with sensible
-defaults (retries, timeouts, logging tags). Use it when you need a programmatic
-way to interrogate or manage MicroPython devices over serial (e.g., `/dev/ttyACM0`).
+The standalone `mpremoteboard` distribution provides serial discovery, raw
+MicroPython board metadata, and `mpremote` command execution without importing
+MPFlash, its firmware database, or its CLI configuration. MPFlash uses the
+`mpflash.remote_board` integration adapter for enriched board identity and
+retry defaults. The standalone distribution is buildable from the
+workspace; its publication is tracked separately.
+
+Use `mpremoteboard.MPRemoteBoard` for the published lightweight API. MPFlash
+internally uses `mpflash.remote_board.MPFRemoteBoard` for database-backed
+board matching and historical behavior.
 
 **Common use cases**
 - Identify connected boards, including vendor/product IDs and board IDs.
-- Pull firmware details (family, version, build, mpy ABI) for compatibility checks.
+- Pull raw firmware details (family, version, build, mpy ABI) for compatibility checks.
 - Read or write `board_info.toml` to persist metadata on the device.
-- Run `mpremote` commands in scripts with retry/backoff and structured logging.
+- Run `mpremote` commands in scripts with structured logging.
 - Install MicroPython packages via `mip` and wait for safe restarts.
 
 ### Core Class
 
-**`MPRemoteBoard`** (source: [mpflash/mpremoteboard/__init__.py](../mpflash/mpremoteboard/__init__.py))
+**Standalone `MPRemoteBoard`** (source:
+[packages/mpremoteboard/src/mpremoteboard/__init__.py](../packages/mpremoteboard/src/mpremoteboard/__init__.py))
 
-- **`__init__(serialport: str = "", update: bool = False, *, location: str = "")`**
+- **`__init__(serialport: str = "", update: bool = False, *, location: str = "", usbipd: bool = True)`**
 	- Prepares a board handle for a given serial port; optionally calls
 		`get_mcu_info()` immediately to populate metadata. Captures VID/PID when
 		available and records USB location hints.
@@ -26,26 +33,41 @@ way to interrogate or manage MicroPython devices over serial (e.g., `/dev/ttyACM
 - **`connected_comports(bluetooth: bool = False, description: bool = False) -> list[str]`**
 	- Enumerates serial ports; can include descriptive text, and filters out
 		Bluetooth ports by default for cleaner MicroPython discovery.
-- **`get_mcu_info(timeout: int = 2)`**
+- **`get_mcu_info(timeout: int = 2, *, log_errors=True, soft_reset=False)`**
 	- Executes the onboard probe script to read firmware identity, ABI info, CPU,
-		and board descriptors; auto-resolves board IDs via description matching.
-		Retries transient failures up to 3 times.
-- **`get_board_info_toml(timeout: int = 1)`**
+		and raw board descriptors without consulting MPFlash's firmware database.
+		Probing preserves interpreter state by default; pass `soft_reset=True`
+		to reset explicitly.
+- **`get_board_info_toml(timeout: int = DEFAULT_TIMEOUT)`**
 	- Reads `:board_info.toml` from the device (if present) and parses it into
-		`self.toml`, enabling richer metadata downstream.
+		`self.toml`, enabling access to optional metadata downstream. A direct
+		read does not change `board_id`.
+- **`get_mcu_info_once(timeout=DEFAULT_TIMEOUT, *, log_errors=True, soft_reset=False)`**
+	- Probes firmware and optional board metadata once, without retrying either
+		command. `soft_reset` applies to both.
 - **`set_board_info_toml(timeout: int = 1)`**
 	- Writes the current `self.toml` back to the device as `board_info.toml`,
 		useful for persisting calibrated or provisioning data on the board.
-- **`run_command(cmd, *, log_errors=True, no_info=False, timeout=60, resume=None)`**
-	- Executes arbitrary `mpremote` subcommands with tagging, logging control, and
-		optional session resume to avoid reconnect overhead; returns `(rc, output)`
-		where `rc == 0` indicates success.
+- **`run_command(cmd, *, log_errors=True, no_info=False, timeout=60, soft_reset=False)`**
+	- Executes `mpremote` subcommands with logging control; interpreter state is
+		preserved unless `soft_reset=True` prepends an explicit `soft-reset` for
+		that command only. Returns `(rc, output)`.
+- **`run_command_once(cmd, *, log_errors=True, no_info=False, timeout=60, soft_reset=False)`**
+	- Executes exactly one command attempt without application-level retries.
+		Use this for polling, arbitrary code, and mutating commands when retry
+		policy must remain under the caller's control.
+- **`get_board_info_toml_once(timeout=DEFAULT_TIMEOUT, *, soft_reset=False)`**
+	- Reads optional board metadata with one command attempt; the normal method
+		remains available for application-specific retry policies.
 - **`mip_install(name: str) -> bool`**
 	- Installs a MicroPython package using `mip install <name>`; marks the session
 		as connected upon success.
 - **`wait_for_restart(timeout: int = 10)`**
-	- Progress-bar wait loop that polls for MCU availability after a reset or
+	- Wait loop that polls for MCU availability after a reset or
 		install, exiting early when communication is restored.
+		On WSL2 it can reattach a previously shared USB device with usbipd;
+		pass `usbipd=False` to the constructor to disable this. MPFlash's
+		`--no-usbipd` setting also disables reattachment.
 - **`disconnect() -> bool`**
 	- Issues `mpremote disconnect` when a port is known, clears connection state,
 		and reports success.
@@ -55,9 +77,16 @@ way to interrogate or manage MicroPython devices over serial (e.g., `/dev/ttyACM
 
 ### Runner Utility
 
-**`runner.run(cmd: list[str], timeout: int = 60, log_errors: bool = True, no_info: bool = False, *, log_warnings: bool = False, reset_tags=None, error_tags=None, warning_tags=None, success_tags=None, ignore_tags=None) -> tuple[int, list[str]]`** (source: [mpflash/mpremoteboard/runner.py](../mpflash/mpremoteboard/runner.py))
+**`runner.run(cmd: list[str], timeout: float = 60, log_errors: bool = True, no_info: bool = False, *, log_warnings: bool = False, reset_tags=None, error_tags=None, warning_tags=None, success_tags=None, ignore_tags=None, output_callback=None, stdout_callback=None, stderr_callback=None) -> tuple[int, list[str]]`** (source: [packages/mpremoteboard/src/mpremoteboard/runner.py](../packages/mpremoteboard/src/mpremoteboard/runner.py))
 
-- Runs an external command (commonly `mpremote`) and streams stdout/stderr.
+- Runs an external command (commonly `mpremote`) and drains stdout/stderr
+  concurrently, avoiding deadlocks when either stream is busy.
+- `timeout=0` means no deadline; fractional timeouts are supported. A timeout
+  raises `TimeoutError` after terminating and reaping the child process,
+  without waiting indefinitely for descendants that keep its pipes open.
+- `output_callback`, `stdout_callback`, and `stderr_callback` receive
+  `(stream, line)` tuples before logging. Lines retain their original newline,
+  including blank lines. The returned list remains stdout-only for compatibility.
 - Output lines are inspected for tag lists to classify logging behavior:
 	- `reset_tags`: if matched, raises `RuntimeError` (board reset detected).
 	- `error_tags`: logged at error level unless `log_errors=False`.
@@ -87,7 +116,7 @@ Default tag lists (abridged)
 Basic mpremote invocation with default tagging
 
 ```python
-from mpflash.mpremoteboard.runner import run
+from mpremoteboard.runner import run
 
 rc, lines = run(["python", "-m", "mpremote", "connect", "/dev/ttyACM0", "ls"])
 print(rc, "".join(lines))
@@ -123,7 +152,7 @@ except RuntimeError:
 
 ### Firmware Info Probe
 
-**Script:** [mpflash/mpremoteboard/mpy_fw_info.py](../mpflash/mpremoteboard/mpy_fw_info.py)
+**Script:** [packages/mpremoteboard/src/mpremoteboard/mpy_fw_info.py](../packages/mpremoteboard/src/mpremoteboard/mpy_fw_info.py)
 
 - Designed to run on the board via `mpremote run`. Prints a single dictionary
 	with keys like `family`, `version`, `build`, `port`, `board`, `board_id`,
@@ -134,7 +163,7 @@ except RuntimeError:
 #### List available boards
 
 ```python
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpremoteboard import MPRemoteBoard
 
 ports = MPRemoteBoard.connected_comports()
 print("Detected ports:", ports)
@@ -143,7 +172,7 @@ print("Detected ports:", ports)
 #### Read board info and board_info.toml
 
 ```python
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpremoteboard import MPRemoteBoard
 
 board = MPRemoteBoard(serialport="/dev/ttyACM0", update=True)
 print(board.family, board.version, board.board_id)
@@ -156,7 +185,7 @@ if board.toml:
 #### Run a custom mpremote command
 
 ```python
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpremoteboard import MPRemoteBoard
 
 board = MPRemoteBoard("/dev/ttyACM0", update=True)
 rc, out = board.run_command(["ls", ":/"])
@@ -167,7 +196,7 @@ if rc == 0:
 #### Install a MicroPython package with mip
 
 ```python
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpremoteboard import MPRemoteBoard
 
 board = MPRemoteBoard("/dev/ttyACM0", update=True)
 if board.mip_install("micropython-ulab"):
@@ -178,7 +207,7 @@ if board.mip_install("micropython-ulab"):
 #### Update board_info.toml on device
 
 ```python
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpremoteboard import MPRemoteBoard
 
 board = MPRemoteBoard("/dev/ttyACM0", update=True)
 board.toml["description"] = "Custom lab board"
@@ -188,16 +217,34 @@ board.set_board_info_toml()
 #### Directly use runner.run
 
 ```python
-from mpflash.mpremoteboard.runner import run
+from mpremoteboard.runner import run
 
 rc, lines = run(["python", "-m", "mpremote", "connect", "/dev/ttyACM0", "ls"])
 print(rc, "".join(lines))
 ```
 
+### MPFlash integration adapter
+
+MPFlash's internal `MPFRemoteBoard` subclass adds database-backed board
+ID/port matching and configures retry policies through the package's extension
+points. The package owns probing, retries, command execution, and restart polling; the
+subclass supplies only MPFlash-specific matching, logging, and WSL2
+configuration. Import the published board API from `mpremoteboard`;
+`mpflash.mpremoteboard` is no longer provided.
+
 ### Notes
 
 - Most commands rely on `mpremote` being available in the active environment.
-- `get_mcu_info()` and `run_command()` retry transient failures up to three times
-	using exponential backoff parameters defined in the module.
-- When `resume=True`, mpremote sessions stay open between calls, which is faster
-	but requires explicit `disconnect()` when finished.
+- During either MCU probe, both board classes use a nonempty
+	`[mpflash].board_id` from `board_info.toml` in preference to the detected ID.
+- The MPFlash adapter retries `get_mcu_info()` and `run_command()` up to three
+	times for compatibility. The standalone package leaves retry policy to its
+	consumer.
+- Both APIs require mpremote 1.30 and preserve interpreter state by default,
+	including for metadata probes and `board_info.toml` reads. Pass
+	`soft_reset=True` to reset explicitly; for `get_mcu_info` and
+	`get_mcu_info_once` it applies to both the firmware probe and the subsequent
+	TOML read. MPFlash previously reset these metadata operations by default.
+- Both board classes accept deprecated `resume`: `False` requests a reset,
+	while `True` or `None` preserves interpreter state. It cannot be combined
+	with `soft_reset`.

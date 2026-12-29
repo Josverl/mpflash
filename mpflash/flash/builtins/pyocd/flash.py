@@ -12,16 +12,17 @@ and flash programming operations.
     ``method=FlashMethod.PYOCD``.
 """
 
-from typing import List, Optional, Dict, Any
-from pathlib import Path
-import traceback
 import sys
+import traceback
+from pathlib import Path
+from typing import Any
 
 from mpflash.common import udev_rules_error_message
-from mpflash.logger import log
 from mpflash.errors import MPFlashError
-from mpflash.mpremoteboard import MPRemoteBoard
 from mpflash.flash.builtins.pyocd.probes import DebugProbe
+from mpflash.logger import log
+from mpflash.remote_board import MPFRemoteBoard
+
 from .core import (
     detect_pyocd_target,
     get_unsupported_reason,
@@ -29,12 +30,11 @@ from .core import (
     is_pyocd_supported,
 )
 
-
 # Lazy import pyOCD to handle optional dependency
 _pyocd_available = None
-_pyocd_modules = {}
+_pyocd_modules: dict[str, Any] = {}
 SUPPORTED_PYOCD_FILE_SUFFIXES = {".bin", ".hex", ".elf", ".axf"}
-_last_probe_discovery_error: Optional[str] = None
+_last_probe_discovery_error: str | None = None
 
 # Some Renesas RA4M1 boards are unstable at pyOCD's higher default SWD rates.
 # Use a conservative default that matches known-good manual pyocd CLI behaviour.
@@ -89,11 +89,11 @@ def _ensure_pyocd():
 
     if _pyocd_available is None:
         try:
-            from pyocd.core.helpers import ConnectHelper
-            from pyocd.flash.file_programmer import FileProgrammer
+            from pyocd.core.exceptions import CoreRegisterAccessError as PyOCDCoreRegisterAccessError
             from pyocd.core.exceptions import Error as PyOCDError
             from pyocd.core.exceptions import TransferError as PyOCDTransferError
-            from pyocd.core.exceptions import CoreRegisterAccessError as PyOCDCoreRegisterAccessError
+            from pyocd.core.helpers import ConnectHelper
+            from pyocd.flash.file_programmer import FileProgrammer
 
             _pyocd_modules.update(
                 {
@@ -128,7 +128,9 @@ class PyOCDProbe(DebugProbe):
     def __init__(self, unique_id: str, description: str, pyocd_probe_obj=None):
         super().__init__(unique_id, description)
         self._pyocd_probe = pyocd_probe_obj
-        self._session = None
+        self.vendor_name = getattr(pyocd_probe_obj, "vendor_name", "Unknown") or "Unknown"
+        self.product_name = getattr(pyocd_probe_obj, "product_name", "Unknown") or "Unknown"
+        self._session: Any = None
         self._connected = False
 
     @classmethod
@@ -141,7 +143,7 @@ class PyOCDProbe(DebugProbe):
             return False
 
     @classmethod
-    def discover(cls) -> List["PyOCDProbe"]:
+    def discover(cls) -> list["PyOCDProbe"]:
         """Discover all connected pyOCD probes."""
         global _last_probe_discovery_error
         try:
@@ -168,9 +170,11 @@ class PyOCDProbe(DebugProbe):
 
     def connect(
         self,
-        target_type: Optional[str] = None,
+        target_type: str | None = None,
         frequency: int = 4_000_000,
-        connect_mode: Optional[str] = "under-reset",
+        connect_mode: str | None = "under-reset",
+        *,
+        auto_unlock: bool = True,
     ) -> bool:
         """Connect to the pyOCD probe.
 
@@ -187,7 +191,7 @@ class PyOCDProbe(DebugProbe):
         modes = [connect_mode, "halt", "attach", "pre-reset"]
         attempted = []
         seen = set()
-        last_error: Optional[Exception] = None
+        last_error: Exception | None = None
 
         for mode in modes:
             if mode in seen:
@@ -195,7 +199,7 @@ class PyOCDProbe(DebugProbe):
             seen.add(mode)
             attempted.append(mode)
 
-            session_options: Dict[str, Any] = {"auto_unlock": True}
+            session_options: dict[str, Any] = {"auto_unlock": auto_unlock}
             if mode is not None:
                 session_options["connect_mode"] = mode
             if target_type:
@@ -230,15 +234,15 @@ class PyOCDProbe(DebugProbe):
                         pass
                     self._session = None
 
-        e = last_error or Exception("unknown pyOCD connection failure")
-        log.error(f"Failed to connect to pyOCD probe {self.unique_id}: {e}")
-        if sys.platform.startswith("linux") and _is_linux_usb_permission_error(str(e)):
-            raise MPFlashError(f"Cannot connect to probe {self.unique_id}.\n{_pyocd_linux_udev_message()}\nDetails: {e}")
+        error = last_error or Exception("unknown pyOCD connection failure")
+        log.error(f"Failed to connect to pyOCD probe {self.unique_id}: {error}")
+        if sys.platform.startswith("linux") and _is_linux_usb_permission_error(str(error)):
+            raise MPFlashError(f"Cannot connect to probe {self.unique_id}.\n{_pyocd_linux_udev_message()}\nDetails: {error}")
         raise MPFlashError(
             f"Cannot connect to probe {self.unique_id}. "
             f"Tried connect_mode values: {attempted}. "
             f"Ensure the target is powered and SWD/JTAG pins are connected. "
-            f"Error: {e}"
+            f"Error: {error}"
         )
 
     def disconnect(self) -> None:
@@ -387,11 +391,11 @@ class PyOCDProbe(DebugProbe):
                 pass
             raise MPFlashError(error_msg) from e
 
-    def detect_target(self) -> Optional[str]:
+    def detect_target(self, *, auto_unlock: bool = True) -> str | None:
         """Detect the target type connected to the probe."""
         try:
             if not self._connected:
-                self.connect()
+                self.connect(auto_unlock=auto_unlock)
 
             if self._session and self._session.target:
                 target_name = self._session.target.part_number.lower()
@@ -427,16 +431,16 @@ class PyOCDFlash:
 
     def __init__(
         self,
-        mcu: MPRemoteBoard,
-        probe_id: Optional[str] = None,
+        mcu: MPFRemoteBoard,
+        probe_id: str | None = None,
         auto_install_packs: bool = True,
-        target_override: Optional[str] = None,
+        target_override: str | None = None,
     ):
         """
         Initialize PyOCD flash programmer.
 
         Args:
-            mcu: MPRemoteBoard instance with board information
+            mcu: MPFRemoteBoard instance with board information
             probe_id: Specific probe unique ID to use (optional)
             auto_install_packs: Automatically install missing CMSIS packs
             target_override: Explicit pyOCD target name override (optional)
@@ -532,7 +536,7 @@ class PyOCDFlash:
 # =============================================================================
 
 
-def list_pyocd_probes() -> List[PyOCDProbe]:
+def list_pyocd_probes() -> list[PyOCDProbe]:
     """
     Discover all connected pyOCD debug probes.
 
@@ -542,7 +546,7 @@ def list_pyocd_probes() -> List[PyOCDProbe]:
     return PyOCDProbe.discover()
 
 
-def find_pyocd_probe(probe_id: Optional[str] = None) -> Optional[PyOCDProbe]:
+def find_pyocd_probe(probe_id: str | None = None) -> PyOCDProbe | None:
     """
     Find a pyOCD debug probe by ID, or handle multi-probe selection.
 
@@ -601,19 +605,19 @@ def find_pyocd_probe(probe_id: Optional[str] = None) -> Optional[PyOCDProbe]:
 
 
 def flash_pyocd(
-    mcu: MPRemoteBoard,
+    mcu: MPFRemoteBoard,
     fw_file: Path,
     erase: bool = False,
-    probe_id: Optional[str] = None,
+    probe_id: str | None = None,
     auto_install_packs: bool = True,
-    target_override: Optional[str] = None,
+    target_override: str | None = None,
     **kwargs,
 ) -> bool:
     """
     Flash MCU using pyOCD SWD/JTAG interface.
 
     Args:
-        mcu: MPRemoteBoard instance with board information
+        mcu: MPFRemoteBoard instance with board information
         fw_file: Path to firmware file
         erase: Whether to erase flash before programming
         probe_id: Specific debug probe ID to use (optional)
@@ -648,7 +652,7 @@ def flash_pyocd(
     return ok
 
 
-def pyocd_info() -> Dict[str, Any]:
+def pyocd_info() -> dict[str, Any]:
     """
     Get information about pyOCD installation and available probes.
 
@@ -684,7 +688,7 @@ def pyocd_info() -> Dict[str, Any]:
 # =============================================================================
 
 
-def find_probe_for_target(target_type: str, probe_id: Optional[str] = None) -> Optional[PyOCDProbe]:
+def find_probe_for_target(target_type: str, probe_id: str | None = None) -> PyOCDProbe | None:
     """
     Find a suitable debug probe for the target type.
 

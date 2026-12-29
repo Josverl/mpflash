@@ -16,8 +16,9 @@ mpflash/
 ├── flash/            # Board flashing implementations
 ├── bootloader/       # Bootloader activation methods
 ├── mpboard_id/       # Board identification utilities
-├── mpremoteboard/    # Remote board communication
+├── remote_board.py   # MPFlash-specific remote board integration
 └── vendor/           # Third-party code integrations
+packages/mpremoteboard/  # Standalone remote board communication package
 ```
 
 ### Key Modules
@@ -176,6 +177,21 @@ Run the same check locally:
 uv run --locked ruff format --check --force-exclude mpflash tests
 ```
 
+### Type Checking
+
+Run both configured workspace checkers:
+
+```bash
+uv run --locked pyright
+uv run --locked mypy
+```
+
+They cover MPFlash, its tests, and the standalone `mpremoteboard` package and
+tests. Mypy checks unannotated function bodies, skips vendored code, and ignores
+missing type information for the specific untyped dependencies listed in
+`pyproject.toml`. MicroPython-only imports in device scripts are not available
+to the host Python checker.
+
 ### Environment Variables
 
 Optional overrides for local development:
@@ -210,7 +226,7 @@ Performance benchmarks live in `benchmarks/` and use [pytest-codspeed](https://c
 They run offline, against the reference database in `tests/data` and synthetic download pages, and cover:
 
 - board and firmware lookups in the database (`find_known_board`, `find_downloaded_firmware`, ...)
-- identifying a connected board from its `mpy_fw_info.py` output (`MPRemoteBoard.get_mcu_info`)
+- identifying a connected board from its `mpy_fw_info.py` output (`MPFRemoteBoard.get_mcu_info`)
 - importing the board list and `firmware.jsonl` into the database
 - parsing the micropython.org download pages (`get_firmware_list`)
 - preparing interactive version and board/variant prompts, with keyboard input and network access stubbed out
@@ -517,46 +533,45 @@ Use the configured tasks for development:
 
 ## Release Process
 
-Releases are automated through GitHub Actions. Pushing a `v*` tag triggers
-[`.github/workflows/release.yml`](../.github/workflows/release.yml), which:
+Releases are automated through GitHub Actions. Pushing a `vX.Y.Z` tag releases
+MPFlash; pushing `mpremoteboard-vX.Y.Z` releases the standalone package.
+[`.github/workflows/release.yml`](../.github/workflows/release.yml) builds only
+the selected package, verifies its metadata and tag, publishes it using **trusted
+publishing** (OIDC, no token required), and creates a GitHub release. An MPFlash
+release also verifies that a non-yanked PyPI `mpremoteboard` version satisfies
+its declared dependency.
 
-1. Builds the sdist and wheel with `uv build`
-2. Publishes them to PyPI using **trusted publishing** (OIDC, no token required)
-3. Creates a GitHub release with auto-generated notes
+Configure a PyPI trusted publisher for each project, using this repository, the
+`release.yml` workflow, and the `pypi` environment. Local builds and pull
+requests do not publish. If releasing both packages, publish `mpremoteboard`
+first and wait for its workflow to succeed before releasing MPFlash.
 
 ### Cutting a release
 
-The `just release` recipe drives the whole local flow in the safe order - it runs
-the tests first, and only then bumps the version and pushes the tag:
+Run tests, bump the selected version, and commit all release changes:
 
 ```bash
 # 1. (optional) refresh the bundled boards & descriptions before releasing
 uv run mpflash/db/gather_boards.py --mpy-path ../micropython
 
-# 2. run tests, bump the version, commit, tag and push (triggers the PyPI release)
-just release           # next patch version (default)
-just release dev       # next dev prerelease
-just release minor     # next minor version
+just test
+just check-packages
+uv version --package mpflash --bump patch
+# Or: uv version --package mpremoteboard --bump patch
+# Commit the selected version changes and uv.lock.
+
+# Push the selected tag and trigger its GitHub Actions release:
+just publish-mpflash
+# Or: just publish-mpremoteboard
 ```
 
-`just release` performs, in order:
-
-1. `uv run pytest` - abort the release if any test fails
-2. `uv version --bump <bump>` - update `pyproject.toml` and re-lock
-3. `git commit` the version change
-4. `git tag -a vX.Y.Z` and `git push --follow-tags`
-
-The accepted bump values are `major`, `minor`, `patch` (default), `stable`,
-`alpha`, `beta`, `rc`, `post` and `dev`.
-
-### Manual fallback
-
-Only if the GitHub Actions publish is unavailable:
-
-```bash
-just build     # or: uv build
-just publish   # or: uv publish   (requires PyPI credentials)
-```
+The publish recipes require a clean working tree and push only the selected tag
+to `origin`; they do not bump versions, commit, run tests, or publish locally.
+`just publish` is an alias for `just publish-mpflash`.
+If a tag push fails, the local tag remains and can be pushed after resolving the
+error. If a workflow fails, fix the problem and rerun it in GitHub Actions.
+PyPI does not allow overwriting already uploaded files, so investigate any
+partial upload before retrying.
 
 ### Documentation Updates
 - Update README.md with new features

@@ -4,14 +4,12 @@ This example shows how to use the modern, clean API for creating worklists.
 """
 
 from mpflash.flash.worklist import (
+    WorklistConfig,
+    create_manual_worklist,
     # New API
     create_worklist,
-    WorklistConfig,
-    create_auto_worklist,
-    create_manual_worklist,
-    FlashTask,
 )
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 
 def example_api():
@@ -20,8 +18,8 @@ def example_api():
 
     # Create some mock boards for demonstration
     boards = [
-        MPRemoteBoard("COM1"),
-        MPRemoteBoard("COM2"),
+        MPFRemoteBoard("COM1"),
+        MPFRemoteBoard("COM2"),
     ]
 
     # Example 1: High-level API for auto-detection

@@ -1,17 +1,17 @@
 import pytest
-from mpflash.bootloader.activate import enter_bootloader
 from pytest_mock import MockerFixture
 from serial import SerialException
-from mpflash.errors import MPFlashError
-from mpflash.mpremoteboard import MPRemoteBoard
+
 from mpflash.bootloader.builtins.touch1200 import enter_bootloader_touch_1200bps
+from mpflash.errors import MPFlashError
+from mpflash.remote_board import MPFRemoteBoard
 
 pytestmark = [pytest.mark.mpflash]
 
 
 @pytest.fixture
 def mock_mcu():
-    return MPRemoteBoard(serialport="COM3")
+    return MPFRemoteBoard(serialport="COM3")
 
 
 def test_enter_bootloader_success(mocker: MockerFixture, mock_mcu):
@@ -23,7 +23,7 @@ def test_enter_bootloader_success(mocker: MockerFixture, mock_mcu):
 
 
 def test_enter_bootloader_no_serialport():
-    mcu = MPRemoteBoard(serialport="")
+    mcu = MPFRemoteBoard(serialport="")
     with pytest.raises(MPFlashError, match="No serial port specified"):
         enter_bootloader_touch_1200bps(mcu)
 

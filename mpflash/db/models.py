@@ -48,11 +48,6 @@ class Board(BaseModel):
         )
 
     @property
-    def board_key(self) -> str:
-        """Composite key combining board_id and version."""
-        return f"{self.board_id}_{self.version}"
-
-    @property
     def firmwares(self):
         """Return all firmware records for this board."""
         return Firmware.select().where((Firmware.board_id == self.board_id) & (Firmware.version == self.version))

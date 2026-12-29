@@ -14,18 +14,18 @@ from unittest.mock import Mock, patch
 import pytest
 
 import mpflash.flash.builtins.pyocd.flash as flash_mod
+from mpflash.errors import MPFlashError
 from mpflash.flash.builtins.pyocd.flash import (
-    PyOCDProbe,
     PyOCDFlash,
+    PyOCDProbe,
+    _ensure_pyocd,
     _is_linux_usb_permission_error,
     _pyocd_linux_udev_message,
     _pyocd_no_probe_possible_causes,
-    _ensure_pyocd,
+    find_probe_for_target,
     find_pyocd_probe,
     pyocd_info,
-    find_probe_for_target,
 )
-from mpflash.errors import MPFlashError
 from tests.fixtures.mock_pyocd_data import MOCK_MCUS
 
 
@@ -119,9 +119,8 @@ class TestEnsurePyocd:
         """ImportError during import should raise MPFlashError."""
         flash_mod._pyocd_available = None
         flash_mod._pyocd_modules = {}
-        with patch.dict(sys.modules, {"pyocd.core.helpers": None}):
-            with pytest.raises(MPFlashError, match="pyOCD is not installed"):
-                _ensure_pyocd()
+        with patch.dict(sys.modules, {"pyocd.core.helpers": None}), pytest.raises(MPFlashError, match="pyOCD is not installed"):
+            _ensure_pyocd()
 
     def test_ensure_pyocd_cached_unavailable(self):
         """When previously marked unavailable, raises without re-import."""
@@ -180,6 +179,20 @@ class TestProbeConnect:
         assert probe.connect(target_type="stm32f429xi", frequency=2_000_000) is True
         session.open.assert_called_once()
         assert probe._connected is True
+
+    @patch("mpflash.flash.builtins.pyocd.flash._ensure_pyocd")
+    def test_detect_target_can_disable_auto_unlock(self, mock_ensure):
+        helper = Mock()
+        session = Mock()
+        session.target.part_number = "RP2040"
+        helper.session_with_chosen_probe.return_value = session
+        mock_ensure.return_value = {"ConnectHelper": helper}
+        probe = PyOCDProbe("ID", "desc")
+
+        assert probe.detect_target(auto_unlock=False) == "rp2040"
+        assert helper.session_with_chosen_probe.call_args.kwargs["options"]["auto_unlock"] is False
+        probe.disconnect()
+        session.close.assert_called_once()
 
     @patch("mpflash.flash.builtins.pyocd.flash._ensure_pyocd")
     def test_connect_session_none_raises(self, mock_ensure):

@@ -1,5 +1,3 @@
-from typing import List
-
 import pytest
 
 from mpflash.mpboard_id.alternate import add_renamed_boards, alternate_board_names
@@ -58,7 +56,7 @@ and that the boards list is extended properly.
         ),
     ],
 )
-def test_alternate_board_names(board_id: str, port: str, expected: List[str]) -> None:
+def test_alternate_board_names(board_id: str, port: str, expected: list[str]) -> None:
     """
     Test alternate_board_names to ensure the function produces the correct alternate names.
     """

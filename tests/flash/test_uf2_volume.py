@@ -43,6 +43,13 @@ def test_wait_for_volume_unknown_platform_returns_none(mocker):
     assert volume.wait_for_volume("RP2", timeout=1) is None
 
 
+def test_wait_for_volume_normalizes_linux_timeout(mocker):
+    mocker.patch.object(volume, "_platform", return_value=Platform.LINUX)
+    mocker.patch("mpflash.flash.builtins.uf2.linux.wait_for_UF2_linux", return_value="")
+
+    assert volume.wait_for_volume("RP2", timeout=1) is None
+
+
 def test_resolve_explicit_volume_valid_and_invalid(tmp_path, mocker):
     good = tmp_path / "uf2"
     good.mkdir()

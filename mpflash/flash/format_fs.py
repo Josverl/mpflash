@@ -1,6 +1,6 @@
 """Reformat the internal MicroPython filesystem of a connected board.
 
-Runs :mod:`mpflash.mpremoteboard.format_bdev` on the board via ``mpremote run``.
+Runs :mod:`mpremoteboard.format_bdev` on the board via ``mpremote run``.
 That script locates the port's filesystem block device (the same one
 ``_boot.py`` mounts), recreates an empty filesystem of the same type
 (``VfsLfs2`` or ``VfsFat``) and remounts it, leaving the board on MicroPython.
@@ -8,9 +8,11 @@ That script locates the port's filesystem block device (the same one
 
 from __future__ import annotations
 
+from mpremoteboard import HERE
+
 from mpflash.errors import MPFlashError
 from mpflash.logger import log
-from mpflash.mpremoteboard import HERE, MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 FORMAT_SCRIPT = HERE / "format_bdev.py"
 
@@ -20,7 +22,7 @@ SUPPORTED_FORMAT_PORTS = frozenset({"rp2", "esp32", "esp8266", "samd", "stm32", 
 _OK_MARKER = "FORMAT: done"
 
 
-def format_filesystem(mcu: MPRemoteBoard, *, timeout: int = 60) -> bool:
+def format_filesystem(mcu: MPFRemoteBoard, *, timeout: int = 60) -> bool:
     """Reformat the internal filesystem of a connected board.
 
     Recreates an empty filesystem using the same filesystem type the board
@@ -39,10 +41,10 @@ def format_filesystem(mcu: MPRemoteBoard, *, timeout: int = 60) -> bool:
         rc, output = mcu.run_command(
             ["run", str(FORMAT_SCRIPT)],
             timeout=timeout,
-            resume=False,
+            soft_reset=True,
             log_errors=True,
         )
-    except Exception as e:  # noqa: BLE001 - normalize for callers
+    except Exception as e:
         raise MPFlashError(f"Failed to format filesystem on {mcu.serialport}: {e}") from e
 
     text = "".join(output)

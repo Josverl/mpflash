@@ -1,5 +1,4 @@
 import json
-from typing import List
 
 import pytest
 from click.testing import CliRunner
@@ -27,7 +26,7 @@ pytestmark = pytest.mark.mpflash
         ("6", 0, ["list", "--reset"]),
     ],
 )
-def test_mpflash_list(id, ex_code, args: List[str], mocker: MockerFixture):
+def test_mpflash_list(id, ex_code, args: list[str], mocker: MockerFixture):
     m_list_mcus = mocker.patch("mpflash.connected.list_mcus", return_value=[], autospec=True)
     m_show_mcus = mocker.patch("mpflash.list.show_mcus", return_value=None, autospec=True)
 
@@ -42,6 +41,19 @@ def test_mpflash_list(id, ex_code, args: List[str], mocker: MockerFixture):
         m_show_mcus.assert_called_once()
     else:
         m_show_mcus.assert_not_called()
+
+
+def test_mpflash_list_probes_explicit_unenumerated_device(mocker: MockerFixture):
+    mocker.patch("mpflash.common.platform.system", return_value="Linux")
+    mocker.patch("mpflash.common.list_ports.comports", return_value=[])
+    probe = mocker.patch("mpflash.connected.MPFRemoteBoard.get_mcu_info", autospec=True)
+
+    result = CliRunner().invoke(cli_main.cli, ["list", "--serial", "/dev/pts/1", "--json", "--no-reset"])
+
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)[0]["serialport"] == "/dev/pts/1"
+    assert probe.call_count == 1
+    assert probe.call_args.args[0].serialport == "/dev/pts/1"
 
 
 def test_mpflash_list_reset_family_specific_commands(mocker: MockerFixture):
@@ -65,7 +77,10 @@ def test_mpflash_list_reset_family_specific_commands(mocker: MockerFixture):
     result = runner.invoke(cli_main.cli, ["list", "--no-progress", "--reset"], standalone_mode=True)
 
     assert result.exit_code == 0
-    cp.run_command.assert_called_once()
+    cp.run_command.assert_called_once_with(
+        ["exec", "--no-follow", "import microcontroller,time;time.sleep(0.01);microcontroller.reset()"],
+        soft_reset=True,
+    )
     unknown.run_command.assert_not_called()
     mpy.run_command.assert_called_once_with("reset")
 

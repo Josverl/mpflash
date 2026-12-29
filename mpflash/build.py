@@ -7,24 +7,23 @@ flash method.
 """
 
 import hashlib
-import peewee
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import List, Optional, Set
 
+import peewee
 from loguru import logger as log
 
 from mpflash.config import config
-from mpflash.errors import MPFlashError
 from mpflash.db.models import Board, Firmware, database
+from mpflash.errors import MPFlashError
 
 
 class BuildManager:
     """Manages MicroPython firmware builds with caching."""
 
-    def __init__(self, cache_dir: Optional[Path] = None):
+    def __init__(self, cache_dir: Path | None = None):
         """
         Initialize BuildManager with cache directory.
 
@@ -39,8 +38,8 @@ class BuildManager:
         board: str,
         version: str = "latest",
         force: bool = False,
-        preferred_suffixes: Optional[Set[str]] = None,
-    ) -> List[Path]:
+        preferred_suffixes: set[str] | None = None,
+    ) -> list[Path]:
         """
         Get firmware files for board, building if necessary.
 
@@ -76,8 +75,8 @@ class BuildManager:
         self,
         board: str,
         version: str,
-        preferred_suffixes: Optional[Set[str]] = None,
-    ) -> List[Path]:
+        preferred_suffixes: set[str] | None = None,
+    ) -> list[Path]:
         """Find cached firmware files for board and version."""
         cache_key = self._cache_key(board, version)
         cache_path = self.cache_dir / cache_key
@@ -86,7 +85,7 @@ class BuildManager:
             return []
 
         # Find all firmware files in cache directory
-        firmware_files = []
+        firmware_files: list[Path] = []
         for pattern in ["*.dfu", "*.hex", "*.bin", "*.elf"]:
             firmware_files.extend(cache_path.glob(pattern))
 
@@ -147,8 +146,8 @@ class BuildManager:
         self,
         board: str,
         version: str,
-        preferred_suffixes: Optional[Set[str]] = None,
-    ) -> List[Path]:
+        preferred_suffixes: set[str] | None = None,
+    ) -> list[Path]:
         """Build firmware using mpbuild and cache results."""
         from mpbuild.build import build_board  # type: ignore
         from mpbuild.find_boards import find_mpy_root  # type: ignore
@@ -277,10 +276,10 @@ class BuildManager:
         self,
         mpy_root: Path,
         board: str,
-        variant: Optional[str] = None,
-        port: Optional[str] = None,
-        preferred_suffixes: Optional[Set[str]] = None,
-    ) -> List[Path]:
+        variant: str | None = None,
+        port: str | None = None,
+        preferred_suffixes: set[str] | None = None,
+    ) -> list[Path]:
         """Find firmware files in MicroPython repository build output with precision.
 
         Builds deterministic path from port/board/variant, searches for preferred
@@ -364,11 +363,11 @@ class BuildManager:
 
     def _cache_build_output(
         self,
-        firmware_files: List[Path],
+        firmware_files: list[Path],
         board: str,
         version: str,
-        preferred_suffixes: Optional[Set[str]] = None,
-    ) -> List[Path]:
+        preferred_suffixes: set[str] | None = None,
+    ) -> list[Path]:
         """Copy build output to cache and return cached file paths."""
         cache_key = self._cache_key(board, version)
         cache_path = self.cache_dir / cache_key
@@ -416,8 +415,8 @@ def build_firmware(
     board: str,
     version: str = "latest",
     force: bool = False,
-    preferred_suffixes: Optional[Set[str]] = None,
-) -> List[Path]:
+    preferred_suffixes: set[str] | None = None,
+) -> list[Path]:
     """
     Convenience function to build firmware for a board.
 
@@ -439,7 +438,7 @@ def clean_firmware(board: str) -> None:
     build_manager.clean(board)
 
 
-def get_port_preferred_suffixes(port: str) -> Set[str]:
+def get_port_preferred_suffixes(port: str) -> set[str]:
     """Return default firmware suffixes preferred for a target port."""
     return {
         "esp32": {".bin"},
@@ -456,7 +455,7 @@ def detect_port_from_board_id(board_id: str) -> str:
     return _detect_port_from_board_id(board_id)
 
 
-def import_firmware_to_database(firmware_files: List[Path], board_id: str, version: str, port: str = "") -> int:
+def import_firmware_to_database(firmware_files: list[Path], board_id: str, version: str, port: str = "") -> int:
     """
     Import built firmware files into mpflash database.
 
@@ -568,7 +567,7 @@ def _detect_port_from_board_id(board_id: str) -> str:
         return "unknown"
 
 
-def _split_board_variant(board_id: str) -> tuple[str, Optional[str]]:
+def _split_board_variant(board_id: str) -> tuple[str, str | None]:
     """Split board_id into board and optional variant parts."""
     if "-" not in board_id:
         return board_id, None

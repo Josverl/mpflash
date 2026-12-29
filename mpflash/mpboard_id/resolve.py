@@ -1,5 +1,5 @@
-from logging import log
 from mpflash.common import Params
+from mpflash.logger import log
 from mpflash.mpboard_id import find_known_board
 
 

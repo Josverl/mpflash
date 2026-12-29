@@ -2,7 +2,7 @@
 
 import pytest
 
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 # Output printed by mpy_fw_info.py on a board, without and with a board_id.
 FW_INFO_BY_DESCRIPTION = (
@@ -19,8 +19,8 @@ FW_INFO_WITH_BOARD_ID = (
 BOARD_INFO_TOML = ['description = "My test board"\n', "[mpflash]\n", 'name = "bench"\n']
 
 
-def fake_board(fw_info: str) -> MPRemoteBoard:
-    board = MPRemoteBoard("/dev/ttyBENCH0")
+def fake_board(fw_info: str) -> MPFRemoteBoard:
+    board = MPFRemoteBoard("/dev/ttyBENCH0")
 
     def run_command(cmd, **kwargs):
         if cmd[0] == "run":

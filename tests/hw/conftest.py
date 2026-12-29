@@ -1,8 +1,10 @@
 """Shared fixtures and markers for hardware-in-the-loop flash backend tests.
 
-Each marker (``hw_uf2``, ``hw_dfu``, ``hw_esptool``, ``hw_pyocd``) skips
+Each marker (``hw_mpremote``, ``hw_uf2``, ``hw_dfu``, ``hw_esptool``,
+``hw_pyocd``) skips
 unless its corresponding environment variable points at the connected board:
 
+* ``MPFLASH_HW_MPREMOTE_PORT`` — serial port of any supported board.
 * ``MPFLASH_HW_UF2_PORT`` — serial port / volume of an RP2 or SAMD board.
 * ``MPFLASH_HW_DFU_PORT`` — serial port of an STM32 board in DFU mode.
 * ``MPFLASH_HW_ESP_PORT`` — serial port of an ESP32 / ESP8266 board.
@@ -18,17 +20,16 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Optional
 
 import pytest
 
 
-def _env_port(name: str) -> Optional[str]:
+def _env_port(name: str) -> str | None:
     value = os.environ.get(name, "").strip()
     return value or None
 
 
-def _env_fw(name: str) -> Optional[Path]:
+def _env_fw(name: str) -> Path | None:
     value = os.environ.get(name, "").strip()
     if not value:
         return None
@@ -41,6 +42,14 @@ def _env_fw(name: str) -> Optional[Path]:
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def hw_mpremote_port() -> str:
+    port = _env_port("MPFLASH_HW_MPREMOTE_PORT")
+    if not port:
+        pytest.skip("Set MPFLASH_HW_MPREMOTE_PORT to run mpremote hardware tests")
+    return port
 
 
 @pytest.fixture
@@ -107,7 +116,7 @@ def hw_esp_firmware() -> Path:
 
 
 @pytest.fixture
-def hw_pyocd_probe() -> Optional[str]:
+def hw_pyocd_probe() -> str | None:
     probe = _env_port("MPFLASH_HW_PYOCD_PROBE")
     if not probe:
         pytest.skip("Set MPFLASH_HW_PYOCD_PROBE (or 'auto') to run pyOCD hardware tests")
@@ -135,14 +144,15 @@ def hw_pyocd_firmware() -> Path:
 
 @pytest.fixture
 def hw_board(request):
-    """Construct an :class:`MPRemoteBoard` for the port fixture in this test.
+    """Construct an :class:`MPFRemoteBoard` for the port fixture in this test.
 
     The actual port fixture is selected via ``request.getfixturevalue`` from
     the marker name, so individual tests do not need to wire it up.
     """
-    from mpflash.mpremoteboard import MPRemoteBoard
+    from mpflash.remote_board import MPFRemoteBoard
 
     marker_to_fixture = {
+        "hw_mpremote": "hw_mpremote_port",
         "hw_uf2": "hw_uf2_port",
         "hw_dfu": "hw_dfu_port",
         "hw_esptool": "hw_esp_port",
@@ -151,7 +161,7 @@ def hw_board(request):
     for mark_name, fixture_name in marker_to_fixture.items():
         if request.node.get_closest_marker(mark_name):
             port = request.getfixturevalue(fixture_name)
-            mcu = MPRemoteBoard(port, update=False)
+            mcu = MPFRemoteBoard(port, update=False)
             try:
                 mcu.get_mcu_info()
             except Exception:

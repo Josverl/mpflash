@@ -75,6 +75,7 @@ def cli_download(**kwargs) -> int:
     from mpflash.downloaded import clean_downloaded_firmwares
     from mpflash.mpboard_id import find_known_board
     from mpflash.mpboard_id.alternate import add_renamed_boards
+
     from .ask_input import ask_missing_params
     from .download import download
 
@@ -97,11 +98,12 @@ def cli_download(**kwargs) -> int:
         # no boards specified - detect connected ports and boards
         params.ports, params.boards, _, _ = connected_ports_boards_variants(include=params.serial, ignore=params.ignore)
 
-    params = ask_missing_params(params)
-    if not params:  # Cancelled by user
+    selected_params = ask_missing_params(params)
+    if not selected_params:  # Cancelled by user
         return 2
+    assert isinstance(selected_params, DownloadParams)
+    params = selected_params
     params.versions = [clean_version(v, drop_v=True) for v in params.versions]
-    assert isinstance(params, DownloadParams)
 
     try:
         download(

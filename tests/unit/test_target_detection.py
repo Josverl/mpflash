@@ -6,32 +6,30 @@ pyOCD APIs and subprocess calls.
 """
 
 import sys
+from unittest.mock import Mock, patch
+
 import pytest
-from unittest.mock import Mock, patch, MagicMock
-from pathlib import Path
+
+from mpflash.errors import MPFlashError
 
 # Import the modules under test
 from mpflash.flash.builtins.pyocd.core import (
-    parse_mcu_info,
-    fuzzy_match_target,
-    detect_pyocd_target,
-    auto_install_pack_for_target,
-    get_pyocd_targets,
     MCUIdentifier,
+    auto_install_pack_for_target,
     cached_target_lookup,
+    detect_pyocd_target,
+    fuzzy_match_target,
+    get_pyocd_targets,
+    parse_mcu_info,
 )
-from mpflash.errors import MPFlashError
 
 # Import test fixtures
 from tests.fixtures.mock_pyocd_data import (
-    SAMPLE_MCU_DESCRIPTIONS,
-    BUILTIN_PYOCD_TARGETS,
-    PACK_PYOCD_TARGETS,
     ALL_PYOCD_TARGETS,
+    BUILTIN_PYOCD_TARGETS,
     EXPECTED_FUZZY_MATCHES,
     MOCK_MCUS,
     MOCK_SUBPROCESS_OUTPUTS,
-    ERROR_SCENARIOS,
 )
 
 

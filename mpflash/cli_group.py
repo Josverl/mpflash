@@ -155,4 +155,3 @@ def cli(**kwargs):
     A CLI to download and flash MicroPython firmware to different ports and boards.
     """
     # all functionality is added in the submodules
-    pass

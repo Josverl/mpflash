@@ -1,9 +1,7 @@
-from typing import Dict, List, Optional
-
 from loguru import logger as log
 
 
-def alternate_board_names(board_id, port="") -> List[str]:
+def alternate_board_names(board_id, port="") -> list[str]:
     more = [board_id]
 
     log.debug("try for renamed board_id")
@@ -49,7 +47,7 @@ def alternate_board_names(board_id, port="") -> List[str]:
     return more
 
 
-def add_renamed_boards(boards: List[str]) -> List[str]:
+def add_renamed_boards(boards: list[str]) -> list[str]:
     """
     Adds the renamed boards to the list of boards.
 

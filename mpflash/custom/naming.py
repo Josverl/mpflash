@@ -1,13 +1,12 @@
 import re
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Union
 
 import mpflash.basicgit as git
 from mpflash.common import PORT_FWTYPES, SA_PORTS
 from mpflash.logger import log
 
 
-def custom_fw_from_path(fw_path: Path) -> Dict[str, Union[str, int, bool]]:
+def custom_fw_from_path(fw_path: Path) -> dict[str, str | int | bool]:
     """Generate a custom name for the firmware file based on its path.
 
     Args:
@@ -54,7 +53,7 @@ def custom_fw_from_path(fw_path: Path) -> Dict[str, Union[str, int, bool]]:
     }
 
 
-def port_and_boardid_from_path(firmware_path: Path) -> Tuple[Optional[str], Optional[str]]:
+def port_and_boardid_from_path(firmware_path: Path) -> tuple[str | None, str | None]:
     """Extract port and board_id from firmware path.
 
     Args:

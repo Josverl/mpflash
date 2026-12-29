@@ -3,7 +3,6 @@
 import os
 from importlib.metadata import version
 from pathlib import Path
-from typing import List, Optional
 
 import platformdirs
 
@@ -22,10 +21,10 @@ class MPFlashConfig:
     verbose: bool = False
     usb: bool = False
     usbipd: bool = True
-    ignore_ports: List[str] = []
-    _firmware_folder: Optional[Path] = None
+    ignore_ports: list[str] = []
+    _firmware_folder: Path | None = None
     # test options specified on the commandline
-    tests: List[str] = []
+    tests: list[str] = []
     _interactive: bool = True
     _gh_client = None
 

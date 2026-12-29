@@ -9,14 +9,14 @@ from pytest_mock import MockerFixture
 # module under test :
 from mpflash import cli_main
 from mpflash.config import config
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 # mark all tests
 pytestmark = pytest.mark.mpflash
 
 
 def fakeboard(serialport="COM99", port="rp2", board_id="RPI_PICO"):
-    fake = MPRemoteBoard(serialport)
+    fake = MPFRemoteBoard(serialport)
     fake.connected = True
     fake.family = "micropython"
     fake.port = port

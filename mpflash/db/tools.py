@@ -1,9 +1,6 @@
 import sqlite3
 from pathlib import Path
-from typing import List
 
-from mpflash.config import config
-from mpflash.errors import MPFlashError
 from mpflash.logger import log
 
 
@@ -22,8 +19,7 @@ def backup_db(source_db: Path, backup_path: Path):
     try:
         # Perform the backup
         with open(backup_path, "wb") as f:
-            for line in conn.iterdump():
-                f.write(f"{line}\n".encode("utf-8"))
+            f.writelines(f"{line}\n".encode() for line in conn.iterdump())
     finally:
         conn.close()
 

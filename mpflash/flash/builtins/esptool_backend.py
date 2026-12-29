@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import os
 import time
-from typing import Dict, Optional, Tuple
+from typing import Any
 
 from mpflash.common import BootloaderMethod
 from mpflash.flash.base import FlashBackend
@@ -13,20 +13,17 @@ from mpflash.flash.context import FlashContext, FlashResult, Platform
 from mpflash.flash.registry import register
 from mpflash.flash.services import default_services
 
-
 _ESPRESSIF_USB_VID = 0x303A
-_USB_ID = Tuple[Optional[int], Optional[int], Optional[str]]
+_USB_ID = tuple[int | None, int | None, str | None]
 
 
-def _serial_devices() -> Dict[str, _USB_ID]:
+def _serial_devices() -> dict[str, _USB_ID]:
     from serial.tools.list_ports import comports
 
     return {port.device.casefold(): (port.vid, port.pid, port.serial_number) for port in comports()}
 
 
-def _wait_for_native_usb_bootloader(
-    previous: Dict[str, _USB_ID], timeout: float = 10, *, serial_number: str | None = None
-) -> Optional[str]:
+def _wait_for_native_usb_bootloader(previous: dict[str, _USB_ID], timeout: float = 10, *, serial_number: str | None = None) -> str | None:
     """Return the changed Espressif port, optionally matching the S3's MAC serial."""
     from serial.tools.list_ports import comports
 
@@ -105,7 +102,7 @@ class EsptoolBackend(FlashBackend):
 
         # Pull only the keys the esp backend understands from options to avoid
         # smuggling unrelated kwargs through.
-        passthrough = {
+        passthrough: dict[str, Any] = {
             k: ctx.options[k]
             for k in (
                 "flash_mode",

@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Optional
-import types
+from typing import cast
 
 import pytest
 
 from mpflash.common import FlashMethod
 from mpflash.errors import MPFlashError
+from mpflash.flash import flash_mcu
 from mpflash.flash.base import FlashBackend
 from mpflash.flash.context import FlashContext, FlashResult, Platform, Reason
 from mpflash.flash.registry import (
@@ -20,17 +20,20 @@ from mpflash.flash.registry import (
     select_backend,
     unregister,
 )
-from mpflash.flash import flash_mcu
+from mpflash.remote_board import MPFRemoteBoard
 
 
-def _fake_mcu(port: str = "rp2", board_id: str = "PIMORONI_TINY2040", cpu: str = "RP2040"):
+def _fake_mcu(port: str = "rp2", board_id: str = "PIMORONI_TINY2040", cpu: str = "RP2040") -> MPFRemoteBoard:
     """Return a minimal stand-in for MPRemoteBoard with just the fields the registry reads."""
-    return SimpleNamespace(
-        port=port,
-        board=board_id,
-        board_id=board_id,
-        cpu=cpu,
-        serialport="/dev/ttyACM0",
+    return cast(
+        MPFRemoteBoard,
+        SimpleNamespace(
+            port=port,
+            board=board_id,
+            board_id=board_id,
+            cpu=cpu,
+            serialport="/dev/ttyACM0",
+        ),
     )
 
 
@@ -323,7 +326,7 @@ def test_flash_mcu_pyocd_override_error_paths(tmp_path: Path, monkeypatch):
         supported_formats = (".bin", ".hex", ".elf", ".axf")
         supported_platforms = frozenset({Platform.LINUX})
 
-        def is_available(self):
+        def is_available(self) -> bool:
             return True
 
         def flash(self, ctx):
@@ -345,7 +348,7 @@ def test_flash_mcu_pyocd_override_error_paths(tmp_path: Path, monkeypatch):
         flash_mcu(mcu, fw_file=fw, method=FlashMethod.PYOCD, target_override="rp2040")
 
     backend.supported_platforms = frozenset({flash_mod.default_services.current_platform()})
-    backend.is_available = lambda: False
+    monkeypatch.setattr(backend, "is_available", lambda: False)
     with pytest.raises(MPFlashError, match="pyOCD is not installed"):
         flash_mcu(mcu, fw_file=fw, method=FlashMethod.PYOCD, target_override="rp2040")
 

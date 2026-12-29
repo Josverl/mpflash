@@ -1,5 +1,6 @@
 import sqlite3
 from pathlib import Path
+from typing import cast
 from unittest.mock import MagicMock, Mock, patch
 
 import pytest
@@ -214,7 +215,7 @@ class TestAddFirmware:
         result = add_firmware(temp_source_file, sample_fw_info, custom=custom_value)
 
         assert result is True
-        Firmware.select.assert_called()
+        cast(Mock, Firmware.select).assert_called()
 
     def test_add_firmware_expanduser_path(self, sample_fw_info, mock_config, mock_db, mocker: MockerFixture, tmp_path):
         """Test add_firmware with path containing ~ (user home)."""

@@ -14,13 +14,11 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Optional
 
 from loguru import logger as log
 
 from mpflash.flash.context import Platform
 from mpflash.flash.services import default_services
-
 
 _WIN_DRIVE_RE = re.compile(r"^([A-Za-z]):[\\/]*$")
 
@@ -45,13 +43,13 @@ def translate_volume_path(raw: str) -> str:
     return raw
 
 
-def wait_for_volume(board_id: str, timeout: int = 10) -> Optional[Path]:
+def wait_for_volume(board_id: str, timeout: int = 10) -> Path | None:
     """Block until the UF2 volume for ``board_id`` appears, then return it."""
     platform = _platform()
     if platform is Platform.LINUX:
         from .linux import wait_for_UF2_linux
 
-        return wait_for_UF2_linux(board_id=board_id, s_max=timeout)
+        return wait_for_UF2_linux(board_id=board_id, s_max=timeout) or None
     if platform is Platform.WINDOWS:
         from .windows import wait_for_UF2_windows
 
@@ -68,7 +66,7 @@ def wait_for_volume(board_id: str, timeout: int = 10) -> Optional[Path]:
     return None
 
 
-def resolve_explicit_volume(raw: str) -> Optional[Path]:
+def resolve_explicit_volume(raw: str) -> Path | None:
     """Return ``Path(raw)`` only if it is an existing UF2 mount point.
 
     Returns ``None`` (and warns) if the path is not a directory or does not
@@ -85,7 +83,7 @@ def resolve_explicit_volume(raw: str) -> Optional[Path]:
     return None
 
 
-def dismount(volume: Optional[Path] = None) -> None:
+def dismount(volume: Path | None = None) -> None:
     """Best-effort unmount after the UF2 copy finished (Linux + WSL2 only)."""
     platform = _platform()
     if platform is Platform.LINUX:

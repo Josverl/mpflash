@@ -10,9 +10,9 @@ import os
 import re
 import shutil
 import subprocess
-from functools import lru_cache
+from collections.abc import Sequence
+from functools import cache
 from pathlib import Path
-from typing import Optional, Sequence, Tuple
 
 from mpflash.errors import MPFlashError
 from mpflash.logger import log
@@ -22,7 +22,7 @@ from .udev import RULES_DIR, RULES_FILE
 ENV_VAR = "MPFLASH_OPENOCD"
 """Environment variable holding the path to an Infineon OpenOCD executable."""
 
-MIN_VERSION: Tuple[int, int, int] = (5, 8, 0)
+MIN_VERSION: tuple[int, int, int] = (5, 8, 0)
 """Oldest Infineon OpenOCD release that supports PSOC Edge (per the MicroPython port)."""
 
 _VERSION_RE = re.compile(r"\+dev-(\d+)\.(\d+)\.(\d+)")
@@ -33,15 +33,15 @@ KITPROG3_ID = "04b4:f155"
 _NO_PROBE = "unable to find a matching CMSIS-DAP device"
 
 
-def parse_version(text: str) -> Optional[Tuple[int, int, int]]:
+def parse_version(text: str) -> tuple[int, int, int] | None:
     """Return the Infineon release triple from ``openocd --version`` output, or None for other builds."""
     if match := _VERSION_RE.search(text):
         return int(match[1]), int(match[2]), int(match[3])
     return None
 
 
-@lru_cache(maxsize=None)
-def _probe_version(exe: str) -> Optional[Tuple[int, int, int]]:
+@cache
+def _probe_version(exe: str) -> tuple[int, int, int] | None:
     try:
         # OpenOCD prints its banner on stderr.
         result = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=10)
@@ -57,7 +57,7 @@ def is_suitable(exe: Path | str) -> bool:
     return version is not None and version >= MIN_VERSION
 
 
-def find_openocd() -> Optional[Path]:
+def find_openocd() -> Path | None:
     """Find a suitable OpenOCD via ``MPFLASH_OPENOCD`` first, then ``PATH``.
 
     Raises:
@@ -78,7 +78,7 @@ def find_openocd() -> Optional[Path]:
     return None
 
 
-def scripts_dir(exe: Path) -> Optional[Path]:
+def scripts_dir(exe: Path) -> Path | None:
     """The ``scripts`` directory that ships next to ``bin/openocd`` in Infineon packages."""
     candidate = exe.resolve().parent.parent / "scripts"
     return candidate if candidate.is_dir() else None

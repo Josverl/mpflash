@@ -3,7 +3,7 @@
 import json
 import subprocess
 
-from mpflash.mpremoteboard.usbipd import (
+from mpremoteboard.usbipd import (
     UsbipdDevice,
     parse_usbipd_state,
     reattach_usbipd_device,
@@ -83,7 +83,7 @@ def test_select_usbipd_device_refuses_ambiguous_vid_pid():
 def test_reattach_usbipd_device_attaches_matching_bus(mocker):
     device = _device("9-4", 0x1002, "E46024C7434C552A")
     run = mocker.patch(
-        "mpflash.mpremoteboard.usbipd.subprocess.run",
+        "mpremoteboard.usbipd.subprocess.run",
         side_effect=[
             subprocess.CompletedProcess([], 0, stdout=_state(device), stderr=""),
             subprocess.CompletedProcess([], 0, stdout="", stderr=""),
@@ -111,7 +111,7 @@ def test_reattach_usbipd_device_attaches_matching_bus(mocker):
 def test_reattach_usbipd_device_does_not_attach_twice(mocker):
     device = _device("9-4", 0x1002, "E46024C7434C552A", attached=True)
     run = mocker.patch(
-        "mpflash.mpremoteboard.usbipd.subprocess.run",
+        "mpremoteboard.usbipd.subprocess.run",
         return_value=subprocess.CompletedProcess([], 0, stdout=_state(device), stderr=""),
     )
 
@@ -131,7 +131,7 @@ def test_reattach_usbipd_device_accepts_attached_state_after_timeout(mocker):
     shared = _device("9-4", 0x1002, "E46024C7434C552A")
     attached = _device("9-4", 0x1002, "E46024C7434C552A", attached=True)
     run = mocker.patch(
-        "mpflash.mpremoteboard.usbipd.subprocess.run",
+        "mpremoteboard.usbipd.subprocess.run",
         side_effect=[
             subprocess.CompletedProcess([], 0, stdout=_state(shared), stderr=""),
             subprocess.TimeoutExpired([], 5),

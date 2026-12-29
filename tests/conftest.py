@@ -4,7 +4,7 @@ import os
 import sqlite3
 import sys
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 import peewee
 import pytest
@@ -19,7 +19,7 @@ load_dotenv(dotenv_path=HERE.parent / ".env", override=False)
 
 # Import test fixtures for pyOCD testing
 try:
-    from tests.fixtures.mock_pyocd_data import MOCK_MCUS, MOCK_PROBES, ALL_PYOCD_TARGETS
+    from tests.fixtures.mock_pyocd_data import ALL_PYOCD_TARGETS, MOCK_MCUS, MOCK_PROBES
 except ImportError:
     # Fallback if fixtures not available
     MOCK_MCUS = {}
@@ -37,7 +37,7 @@ def test_fw_path():
 
 
 # https://docs.pytest.org/en/stable/example/markers.html#marking-platform-specific-tests-with-pytest
-ALL_OS = set("win32 linux darwin".split())
+ALL_OS = set(["win32", "linux", "darwin"])
 
 
 def pytest_addoption(parser):
@@ -49,8 +49,8 @@ def pytest_addoption(parser):
         metavar="PORT",
         help=(
             "Run only hardware-in-the-loop (hardware-marked) tests against the "
-            "given serial port, e.g. --HIL COM31. Sets MPFLASH_HW_UF2_PORT so "
-            "the hw_uf2 fixtures resolve to that board."
+            "given serial port, e.g. --HIL COM31. Sets MPFLASH_HW_MPREMOTE_PORT "
+            "and MPFLASH_HW_UF2_PORT so the serial and UF2 fixtures resolve."
         ),
     )
 
@@ -74,7 +74,7 @@ def pytest_runtest_setup(item):
     supported_platforms = ALL_OS.intersection(mark.name for mark in item.iter_markers())
     platform = sys.platform
     if supported_platforms and platform not in supported_platforms:
-        pytest.skip("cannot run on platform {}".format(platform))
+        pytest.skip(f"cannot run on platform {platform}")
 
 
 def pytest_sessionfinish(session, exitstatus):
@@ -110,7 +110,7 @@ def db_fx(_test_db_path):
     via SQLite's backup API.  All models are rebound to this in-memory
     database so application code uses the correct connection.
     """
-    from mpflash.db.models import Board, Firmware, Metadata, database
+    from mpflash.db.models import database
 
     # Re-initialise the shared database object to an in-memory instance.
     if not database.is_closed():
@@ -265,4 +265,5 @@ def pytest_configure(config):
     # Feed the --HIL port to the existing hardware fixtures via env vars.
     port = config.getoption("--HIL")
     if port:
+        os.environ["MPFLASH_HW_MPREMOTE_PORT"] = port
         os.environ["MPFLASH_HW_UF2_PORT"] = port

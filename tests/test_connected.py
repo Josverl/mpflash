@@ -1,9 +1,8 @@
-import pytest
 from pytest_mock import MockerFixture
 from serial.tools.list_ports_common import ListPortInfo
 
 from mpflash.connected import connected_ports_boards_variants, list_mcus
-from mpflash.mpremoteboard import MPRemoteBoard
+from mpflash.remote_board import MPFRemoteBoard
 
 
 class TestConnectedPortsBoardsVariants:
@@ -22,7 +21,7 @@ class TestConnectedPortsBoardsVariants:
 
     def test_single_connected_mcu(self, mocker: MockerFixture):
         """Test with single connected MCU."""
-        mock_mcu = mocker.Mock(spec=MPRemoteBoard)
+        mock_mcu = mocker.Mock(spec=MPFRemoteBoard)
         mock_mcu.connected = True
         mock_mcu.port = "COM3"
         mock_mcu.board = "ESP32_GENERIC"
@@ -40,14 +39,14 @@ class TestConnectedPortsBoardsVariants:
 
     def test_multiple_connected_mcus_unique_ports(self, mocker: MockerFixture):
         """Test with multiple MCUs on different ports."""
-        mock_mcu1 = mocker.Mock(spec=MPRemoteBoard)
+        mock_mcu1 = mocker.Mock(spec=MPFRemoteBoard)
         mock_mcu1.connected = True
         mock_mcu1.port = "COM3"
         mock_mcu1.board = "ESP32_GENERIC"
         mock_mcu1.variant = "SPIRAM"
         mock_mcu1.toml = {}
 
-        mock_mcu2 = mocker.Mock(spec=MPRemoteBoard)
+        mock_mcu2 = mocker.Mock(spec=MPFRemoteBoard)
         mock_mcu2.connected = True
         mock_mcu2.port = "COM4"
         mock_mcu2.board = "PICO"
@@ -65,14 +64,14 @@ class TestConnectedPortsBoardsVariants:
 
     def test_duplicate_ports_boards_variants(self, mocker: MockerFixture):
         """Test deduplication of ports, boards, and variants."""
-        mock_mcu1 = mocker.Mock(spec=MPRemoteBoard)
+        mock_mcu1 = mocker.Mock(spec=MPFRemoteBoard)
         mock_mcu1.connected = True
         mock_mcu1.port = "COM3"
         mock_mcu1.board = "ESP32_GENERIC"
         mock_mcu1.variant = "SPIRAM"
         mock_mcu1.toml = {}
 
-        mock_mcu2 = mocker.Mock(spec=MPRemoteBoard)
+        mock_mcu2 = mocker.Mock(spec=MPFRemoteBoard)
         mock_mcu2.connected = True
         mock_mcu2.port = "COM3"  # Same port
         mock_mcu2.board = "ESP32_GENERIC"  # Same board
@@ -90,14 +89,14 @@ class TestConnectedPortsBoardsVariants:
 
     def test_ignore_disconnected_mcus(self, mocker: MockerFixture):
         """Test filtering out disconnected MCUs."""
-        mock_mcu1 = mocker.Mock(spec=MPRemoteBoard)
+        mock_mcu1 = mocker.Mock(spec=MPFRemoteBoard)
         mock_mcu1.connected = True
         mock_mcu1.port = "COM3"
         mock_mcu1.board = "ESP32_GENERIC"
         mock_mcu1.variant = "SPIRAM"
         mock_mcu1.toml = {}
 
-        mock_mcu2 = mocker.Mock(spec=MPRemoteBoard)
+        mock_mcu2 = mocker.Mock(spec=MPFRemoteBoard)
         mock_mcu2.connected = False  # Not connected
         mock_mcu2.port = "COM4"
         mock_mcu2.board = "PICO"
@@ -116,14 +115,14 @@ class TestConnectedPortsBoardsVariants:
 
     def test_ignore_flagged_mcus(self, mocker: MockerFixture):
         """Test filtering out MCUs with mpflash ignore flag."""
-        mock_mcu1 = mocker.Mock(spec=MPRemoteBoard)
+        mock_mcu1 = mocker.Mock(spec=MPFRemoteBoard)
         mock_mcu1.connected = True
         mock_mcu1.port = "COM3"
         mock_mcu1.board = "ESP32_GENERIC"
         mock_mcu1.variant = "SPIRAM"
         mock_mcu1.toml = {}
 
-        mock_mcu2 = mocker.Mock(spec=MPRemoteBoard)
+        mock_mcu2 = mocker.Mock(spec=MPFRemoteBoard)
         mock_mcu2.connected = True
         mock_mcu2.port = "COM4"
         mock_mcu2.board = "PICO"
@@ -142,7 +141,7 @@ class TestConnectedPortsBoardsVariants:
 
     def test_none_variant_handling(self, mocker: MockerFixture):
         """Test handling of MCUs with None variant."""
-        mock_mcu = mocker.Mock(spec=MPRemoteBoard)
+        mock_mcu = mocker.Mock(spec=MPFRemoteBoard)
         mock_mcu.connected = True
         mock_mcu.port = "COM3"
         mock_mcu.board = "ESP32_GENERIC"
@@ -181,12 +180,12 @@ class TestListMcus:
         mocker.patch("mpflash.connected.filtered_portinfos", return_value=[mock_port])
         mocker.patch("mpflash.connected.find_serial_by_path", return_value="USB\\VID_1A86&PID_7523")
 
-        # Mock MPRemoteBoard
-        mock_mcu = mocker.Mock(spec=MPRemoteBoard)
+        # Mock MPFRemoteBoard
+        mock_mcu = mocker.Mock(spec=MPFRemoteBoard)
         mock_mcu.serialport = "COM3"
         mock_mcu.get_mcu_info = mocker.Mock()
 
-        mocker.patch("mpflash.connected.MPRemoteBoard", return_value=mock_mcu)
+        mocker.patch("mpflash.connected.MPFRemoteBoard", return_value=mock_mcu)
         result = list_mcus(include=[], ignore=[], bluetooth=False)
 
         assert len(result) == 1
@@ -209,16 +208,16 @@ class TestListMcus:
         mocker.patch("mpflash.connected.filtered_portinfos", return_value=[mock_port1, mock_port2])
         mocker.patch("mpflash.connected.find_serial_by_path", side_effect=["USB\\VID_1A86&PID_7523", "USB\\VID_2E8A&PID_0005"])
 
-        # Mock MPRemoteBoard instances
-        mock_mcu1 = mocker.Mock(spec=MPRemoteBoard)
+        # Mock MPFRemoteBoard instances
+        mock_mcu1 = mocker.Mock(spec=MPFRemoteBoard)
         mock_mcu1.serialport = "COM3"
         mock_mcu1.get_mcu_info = mocker.Mock()
 
-        mock_mcu2 = mocker.Mock(spec=MPRemoteBoard)
+        mock_mcu2 = mocker.Mock(spec=MPFRemoteBoard)
         mock_mcu2.serialport = "COM4"
         mock_mcu2.get_mcu_info = mocker.Mock()
 
-        mocker.patch("mpflash.connected.MPRemoteBoard", side_effect=[mock_mcu1, mock_mcu2])
+        mocker.patch("mpflash.connected.MPFRemoteBoard", side_effect=[mock_mcu1, mock_mcu2])
         result = list_mcus(include=[], ignore=[], bluetooth=False)
 
         assert len(result) == 2
@@ -239,12 +238,12 @@ class TestListMcus:
         # Mock rich.print to capture error output
         mock_print = mocker.patch("mpflash.connected.print")
 
-        # Mock MPRemoteBoard that raises ConnectionError
-        mock_mcu = mocker.Mock(spec=MPRemoteBoard)
+        # Mock MPFRemoteBoard that raises ConnectionError
+        mock_mcu = mocker.Mock(spec=MPFRemoteBoard)
         mock_mcu.serialport = "COM3"
         mock_mcu.get_mcu_info = mocker.Mock(side_effect=ConnectionError("Failed to connect"))
 
-        mocker.patch("mpflash.connected.MPRemoteBoard", return_value=mock_mcu)
+        mocker.patch("mpflash.connected.MPFRemoteBoard", return_value=mock_mcu)
         result = list_mcus(include=[], ignore=[], bluetooth=False)
 
         assert len(result) == 1  # MCU is still in list
@@ -262,8 +261,8 @@ class TestListMcus:
         mocker.patch("mpflash.connected.filtered_portinfos", return_value=[mock_port])
         mocker.patch("mpflash.connected.find_serial_by_path", return_value=None)  # No path found
 
-        # Mock MPRemoteBoard constructor to capture location parameter
-        mock_constructor = mocker.patch("mpflash.connected.MPRemoteBoard")
+        # Mock MPFRemoteBoard constructor to capture location parameter
+        mock_constructor = mocker.patch("mpflash.connected.MPFRemoteBoard")
         list_mcus(include=[], ignore=[], bluetooth=False)
 
         # Verify location fallback logic

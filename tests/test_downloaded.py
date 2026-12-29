@@ -1,4 +1,3 @@
-from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -215,9 +214,8 @@ def test_fetch_firmware_files_stores_posix_path(tmp_path):
 
     import requests as real_requests
 
-    with patch.dict("sys.modules", {"requests": real_requests}):
-        with patch("requests.get", return_value=FakeResponse()):
-            results = list(fetch_firmware_files([fw], tmp_path, force=True))
+    with patch.dict("sys.modules", {"requests": real_requests}), patch("requests.get", return_value=FakeResponse()):
+        results = list(fetch_firmware_files([fw], tmp_path, force=True))
 
     assert len(results) == 1
     result_path = results[0].firmware_file

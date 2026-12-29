@@ -1,5 +1,4 @@
 from pathlib import Path
-from typing import Optional
 
 from loguru import logger as log
 
@@ -16,7 +15,7 @@ def get_board_id(path: Path):
     return board_id
 
 
-def get_softdevice(path: Path) -> Optional[str]:
+def get_softdevice(path: Path) -> str | None:
     """Read the SoftDevice description from INFO_UF2.TXT.
 
     Nordic nRF5x bootloaders report the installed SoftDevice (e.g. "S140 7.3.0"),

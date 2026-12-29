@@ -19,6 +19,10 @@ for _var in ("MICROPY_DIR", "MPFLASH_FIRMWARE"):
 
 from mpflash.errors import MPFlashError
 
+from . import (
+    cli_plugins,  # noqa: F401 - registers `mpflash plugins` subcommand
+    cli_pyocd,  # noqa: F401 - registers pyOCD subcommands via @cli.command
+)
 from .cli_add import cli_add_custom
 from .cli_download import cli_download
 from .cli_erase import cli_erase_board
@@ -26,8 +30,6 @@ from .cli_flash import cli_flash_board
 from .cli_format import cli_format_board
 from .cli_group import cli
 from .cli_list import cli_list_mcus
-from . import cli_pyocd  # noqa: F401 - registers pyOCD subcommands via @cli.command
-from . import cli_plugins  # noqa: F401 - registers `mpflash plugins` subcommand
 from .db.core import migrate_database
 
 

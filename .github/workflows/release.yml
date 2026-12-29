@@ -4,14 +4,24 @@ on:
   push:
     tags:
       - "v*"
-
-# A tag push triggers a single release
+      - "mpremoteboard-v*"
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      package: ${{ steps.package.outputs.package }}
     steps:
       - uses: actions/checkout@v7
+
+      - name: Select distribution
+        id: package
+        run: |
+          case "$GITHUB_REF_NAME" in
+            mpremoteboard-v*) echo "package=mpremoteboard" >> "$GITHUB_OUTPUT" ;;
+            v*) echo "package=mpflash" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unsupported release tag: $GITHUB_REF_NAME" >&2; exit 1 ;;
+          esac
 
       - name: Install uv
         uses: astral-sh/setup-uv@v7
@@ -19,29 +29,33 @@ jobs:
           python-version: "3.14"
           enable-cache: true
 
-      - name: Build sdist and wheel
-        run: uv build
+      - name: Build distribution
+        env:
+          PACKAGE: ${{ steps.package.outputs.package }}
+        run: uv build --package "$PACKAGE" --no-sources --out-dir dist
 
-      - name: Upload distribution artefacts
+      - name: Verify release metadata and dependencies
+        env:
+          PACKAGE: ${{ steps.package.outputs.package }}
+        run: uv run --isolated --no-project --with packaging python scripts/verify_release.py "$PACKAGE" "$GITHUB_REF_NAME" dist
+
+      - name: Upload distribution artifacts
         uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist/
+          if-no-files-found: error
 
-  publish-pypi:
+  publish:
     needs: build
     runs-on: ubuntu-latest
-    # The `pypi` environment matches the trusted-publisher config on PyPI.
-    # Pair this with an environment protection rule (Settings -> Environments
-    # -> pypi -> Required reviewers) for a manual approval gate.
     environment:
       name: pypi
-      url: https://pypi.org/project/mpbuild/
+      url: https://pypi.org/project/${{ needs.build.outputs.package }}/
     permissions:
-      # Required for PyPI trusted publishing via OIDC. No PyPI token needed.
       id-token: write
     steps:
-      - name: Download distribution artefacts
+      - name: Download distribution artifacts
         uses: actions/download-artifact@v8
         with:
           name: dist
@@ -49,19 +63,20 @@ jobs:
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
 
   github-release:
-    needs: publish-pypi
+    needs: [build, publish]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
         with:
-          # Full history so --generate-notes can resolve the previous tag.
           fetch-depth: 0
 
-      - name: Download distribution artefacts
+      - name: Download distribution artifacts
         uses: actions/download-artifact@v8
         with:
           name: dist
@@ -70,7 +85,10 @@ jobs:
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGE: ${{ needs.build.outputs.package }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/* \
-            --generate-notes \
-            --title "${GITHUB_REF_NAME}"
+          args=(--generate-notes --title "$GITHUB_REF_NAME")
+          if [ "$PACKAGE" = mpremoteboard ]; then
+            args+=(--latest=false)
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/* "${args[@]}"
