@@ -235,6 +235,9 @@ exclude_lines = [
     "pragma: no cover",
     "pragma: nocover",
 
+    # Only evaluated by type checkers, never at runtime
+    "if TYPE_CHECKING:",
+
     # Don't complain about missing debug-only code:
     "def __repr__",
     "self._log.debug",
