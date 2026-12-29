@@ -416,6 +416,8 @@ class TestCLIHelpAndDocumentation:
                 "stable",
                 "--help",  # Just show help, don't execute
             ],
+            # narrow terminals truncate the list of choices
+            terminal_width=200,
         )
 
         assert "pyocd" in result.output
