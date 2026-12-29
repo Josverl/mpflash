@@ -933,6 +933,21 @@ def test_flash_direct_file_board_prompt_uses_selected_port(mocker: MockerFixture
     assert (task.board.port, task.board.board_id) == ("rp2", "RPI_PICO")
 
 
+def test_flash_direct_file_rejects_unsupported_method(mocker: MockerFixture, tmp_path: Path, session_fx):
+    firmware_path = tmp_path / "firmware.bin"
+    firmware_path.write_bytes(b"firmware")
+    mocker.patch("mpflash.cli_flash.filtered_comports", return_value=["COM8"])
+    m_flash = mocker.patch("mpflash.flash.flash_tasks")
+    mocker.patch("mpflash.ask_input.ask_missing_params", side_effect=lambda params, **kwargs: params)
+
+    args = ["flash", "--serial", "COM8", "--board", "RPI_PICO", "--port", "rp2", "--method", "uf2", "--file", str(firmware_path)]
+    result = CliRunner().invoke(cli_main.cli, args, terminal_width=200)
+
+    assert result.exit_code == 2, result.output
+    assert "cannot flash" in result.output
+    m_flash.assert_not_called()
+
+
 def test_flash_direct_file_infers_board_from_symlink_name(mocker: MockerFixture, tmp_path: Path, session_fx):
     from mpflash.db.models import Board
 

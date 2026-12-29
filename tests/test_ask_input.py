@@ -162,6 +162,44 @@ def test_ask_port_board_variant_defaults_to_first_variant(
     )
 
 
+@pytest.mark.parametrize(
+    "cancelled, kwargs",
+    [
+        ("ask_serialport", {}),
+        ("ask_mp_version", {}),
+        ("ask_mp_port", {"ask_board": False, "ask_for_port": True}),
+    ],
+)
+def test_ask_missing_params_cancelled_prompt(cancelled, kwargs, mocker: MockerFixture):
+    mocker.patch("mpflash.ask_input.config._interactive", True)
+    mocker.patch("mpflash.ask_input.ask_serialport", return_value="COM1")
+    mocker.patch("mpflash.ask_input.ask_mp_version", return_value="1.24.0")
+    mocker.patch(f"mpflash.ask_input.{cancelled}", return_value=None)
+    params = FlashParams(versions=["?"], boards=["RPI_PICO"], serial=["?"])
+
+    assert ask_missing_params(params, **kwargs) == []
+
+
+@pytest.mark.parametrize(
+    "answers, expected",
+    [
+        (["NOPE", "ESP32_GENERIC-SPIRAM"], (["ESP32_GENERIC"], "SPIRAM")),
+        ([None], (None, None)),
+    ],
+)
+def test_ask_port_board_variant_variant_prompt(answers, expected, mocker: MockerFixture):
+    """Unknown variants are asked again, and the prompt can be cancelled."""
+    variants = {"ESP32_GENERIC": "", "ESP32_GENERIC-SPIRAM": ""}
+    mocker.patch("mpflash.ask_input.known_board_variants_dict", return_value=variants)
+    mocker.patch("mpflash.ask_input._board_availability_notice", return_value="")
+    ask = mocker.patch("mpflash.ask_input._ask_with_completion", side_effect=["ESP32_GENERIC", *answers])
+
+    result = ask_port_board_variant(multi_select=False, action="flash", answers={"versions": []}, selected_port="esp32")
+
+    assert result == ("esp32", *expected)
+    assert ask.call_count == 1 + len(answers)
+
+
 def test_ask_missing_params_no_interactivity(mocker: MockerFixture):
     # Make sure that no prompts are called when interactive is False
 

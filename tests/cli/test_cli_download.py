@@ -18,6 +18,15 @@ pytestmark = pytest.mark.mpflash
 # download
 
 
+def test_mpflash_download_cancelled(mocker: MockerFixture, session_fx):
+    mocker.patch("mpflash.ask_input.ask_missing_params", return_value=[])
+    m_download = mocker.patch("mpflash.download.download")
+
+    CliRunner().invoke(cli_main.cli, ["download", "--board", "ESP32_GENERIC", "--version", "1.22.0"])
+
+    m_download.assert_not_called()
+
+
 @pytest.mark.parametrize(
     "id, ex_code, args",
     [
