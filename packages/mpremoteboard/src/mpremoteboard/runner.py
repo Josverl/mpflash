@@ -9,7 +9,6 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
 from queue import Empty, Queue
 from threading import Thread
 
@@ -18,15 +17,6 @@ log = logging.getLogger(__name__)
 
 LogTagList = list[str]
 OutputCallback = Callable[[str, str], None]
-
-
-@dataclass
-class LogTags:
-    reset_tags: LogTagList
-    error_tags: LogTagList
-    warning_tags: LogTagList
-    success_tags: LogTagList
-    ignore_tags: LogTagList
 
 
 DEFAULT_RESET_TAGS = [

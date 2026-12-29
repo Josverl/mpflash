@@ -4,7 +4,6 @@ Uses the micropython.org website to get the available versions and locations to 
 """
 
 import itertools
-import re
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -20,7 +19,7 @@ from mpflash.mpboard_id.alternate import add_renamed_boards
 from mpflash.versions import clean_version
 from rich.progress import track
 
-from mpflash.db.models import Board, Firmware, database
+from mpflash.db.models import Firmware, database
 
 from .from_web import fetch_firmware_files, get_boards
 from .fwinfo import FWInfo
@@ -30,60 +29,9 @@ jsonlines.ujson = None  # type: ignore
 # #########################################################################################################
 
 
-
 def key_fw_boardid_preview_ext(fw: Firmware):
     "Grouping key for the retrieved board urls"
     return fw.board_id, fw.preview, fw.ext
-
-
-
-
-# Cache for variant suffixes - will be populated on first use
-_PATTERN = ""
-
-def _get_variant_pattern():
-    """
-    Query the database for all known variant suffixes.
-    This is done only once and the result is cached.
-    
-    Returns:
-        List of known variant suffixes.
-    """
-    global _PATTERN
-    
-    if _PATTERN:
-        # If the pattern is already set, return it
-        return _PATTERN
-
-    with database.atomic():
-        # Query distinct variants
-        variants = list(Board.select(Board.variant).distinct())
-
-
-    _VARIANT_SUFFIXES = [f"_{v.variant}" for v in variants if v.variant and v.variant.strip()]
-    # workaround for the fact that the variant names do not always match the suffixes
-    # e.g. 'PIMORONI_PICOLIPO' has the variant 'FLASH_16MB' but the suffix is '_16MB'
-    _VARIANT_SUFFIXES.extend( ["_2MB", "_4MB", "_8MB", "_16MB"] )  # add common SPIRAM size suffixes
-
-    # return _VARIANT_SUFFIXES
-    _PATTERN  = f"({'|'.join(re.escape(v) for v in _VARIANT_SUFFIXES)})$"
-    return _PATTERN
-
-    
-
-def strip_variant(board: str) -> str:
-    """
-    Strips the variant suffix from the board name based on variants in the database.
-    For example, 'RPI_PICO_W_SPIRAM' becomes 'RPI_PICO_W'.
-
-    Args:
-        board: The board name to process.
-
-    Returns:
-        The board name without the variant suffix.
-    """
-    pattern = _get_variant_pattern()
-    return re.sub(pattern, "", board)
 
 
 def download_firmwares(
@@ -107,13 +55,11 @@ def download_firmwares(
         clean : A flag indicating to clean the date from the firmware filename.
     """
 
-
     downloaded = 0
     versions = [] if versions is None else [clean_version(v) for v in versions]
 
     # handle downloading firmware for renamed boards
     boards = add_renamed_boards(boards)
-
 
     available_firmwares = get_firmware_list(ports, boards, versions, clean)
 
@@ -130,11 +76,12 @@ def download_firmwares(
 
     firmware_folder.mkdir(exist_ok=True)
 
-    downloaded = download_firmware_files(available_firmwares, firmware_folder, force  )
-    log.success(f"Downloaded {downloaded} firmware images." )
-    return downloaded 
+    downloaded = download_firmware_files(available_firmwares, firmware_folder, force)
+    log.success(f"Downloaded {downloaded} firmware images.")
+    return downloaded
 
-def download_firmware_files(available_firmwares :List[Firmware],firmware_folder:Path, force:bool ):
+
+def download_firmware_files(available_firmwares: List[Firmware], firmware_folder: Path, force: bool):
     """
     Downloads the firmware files to the specified folder.
     Args:
@@ -149,17 +96,19 @@ def download_firmware_files(available_firmwares :List[Firmware],firmware_folder:
         # skipped, downloaded = fetch_firmware_files(available_firmwares, firmware_folder, force, requests, writer)
         downloaded = 0
         for fw in fetch_firmware_files(available_firmwares, firmware_folder, force):
-            Firmware.insert(**{
-                "board_id": fw.board_id,
-                "version": fw.version,
-                "firmware_file": fw.firmware_file,
-                "port": fw.port,
-                "description": fw.description,
-                "source": fw.source,
-                "build": fw.build,
-                "custom": fw.custom,
-                "custom_id": fw.custom_id,
-            }).on_conflict(
+            Firmware.insert(
+                **{
+                    "board_id": fw.board_id,
+                    "version": fw.version,
+                    "firmware_file": fw.firmware_file,
+                    "port": fw.port,
+                    "description": fw.description,
+                    "source": fw.source,
+                    "build": fw.build,
+                    "custom": fw.custom,
+                    "custom_id": fw.custom_id,
+                }
+            ).on_conflict(
                 conflict_target=[Firmware.board_id, Firmware.version, Firmware.firmware_file],
                 update={
                     "port": fw.port,
@@ -175,7 +124,6 @@ def download_firmware_files(available_firmwares :List[Firmware],firmware_folder:
     if downloaded > 0:
         clean_downloaded_firmwares()
     return downloaded
-
 
 
 def get_firmware_list(ports: List[str], boards: List[str], versions: List[str], clean: bool = True):
@@ -205,11 +153,13 @@ def get_firmware_list(ports: List[str], boards: List[str], versions: List[str], 
     if versions:
         # filter out the boards that are not in the versions list
         relevant = [
-            board for board in board_urls if ( 
-                board.version in versions 
+            board
+            for board in board_urls
+            if (
+                board.version in versions
                 # or (preview and board.preview )
-                # and board.board_id in boards 
-                # and board.build == "0" 
+                # and board.board_id in boards
+                # and board.build == "0"
                 # and not board.preview
             )
         ]
@@ -255,6 +205,7 @@ def download(
     """
     # Just in time import
     import requests
+
     if destination is not None:
         destination = Path(destination).expanduser().resolve()
     else:
@@ -275,4 +226,3 @@ def download(
         raise MPFlashError("Could not connect to micropython.org") from e
 
     return result
-

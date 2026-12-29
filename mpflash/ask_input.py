@@ -437,9 +437,6 @@ def ask_port_board_variant(
         board_choices = list(filter_matching_boards(answers_with_port))
         boards_dict = {bid: "" for display, bid in board_choices if bid}
 
-    # Display a rich Tree so the user sees the hierarchy before typing
-    # (omitted — options are available via Tab completion)
-
     boards_message = f"{port.upper()} board to {action}?"
 
     # Build a mapping from base board name -> list of full board_ids (with variants)
@@ -505,30 +502,6 @@ def ask_port_board_variant(
             _console.print(f"[yellow]{notice}[/yellow]")
         base_board, variant = _split_board_variant(full_id)
         return port, [base_board], variant
-
-
-def ask_port_board(
-    *,
-    multi_select: bool,
-    action: str,
-    answers: dict,
-) -> tuple[str | None, list[str] | None]:
-    """
-    Ask for port and board(s) without variant.
-
-    Thin wrapper around :func:`ask_port_board_variant` that drops the variant
-    return value for callers that don't need it.
-
-    Args:
-        multi_select: True for download (multiple boards), False for flash.
-        action: ``'flash'`` or ``'download'``.
-        answers: Current answers dict.
-
-    Returns:
-        ``(port, boards)`` or ``(None, None)`` if cancelled.
-    """
-    port, boards, _ = ask_port_board_variant(multi_select=multi_select, action=action, answers=answers)
-    return port, boards
 
 
 def ask_mp_version(
@@ -683,38 +656,3 @@ def _split_board_variant(board_id: str) -> tuple[str, str]:
         base, variant = board_id.split("-", 1)
         return base, variant
     return board_id, ""
-
-
-def _print_board_tree(port: str, boards_dict: dict, console) -> None:
-    """
-    Print a Rich tree showing board → variant hierarchy before the input prompt.
-
-    Boards are grouped by their base name (the part before the first ``-``).
-    Variants are shown as child nodes.
-
-    Args:
-        port: Port name used as the tree root label.
-        boards_dict: ``{board_id: variant_hint}`` as from :func:`known_board_variants_dict`.
-        console: Rich Console instance.
-    """
-    from rich.tree import Tree
-
-    # Group boards by base name
-    groups: dict[str, list[tuple[str, str]]] = {}
-    for board_id, variant in boards_dict.items():
-        base, var = _split_board_variant(board_id)
-        groups.setdefault(base, []).append((board_id, var))
-
-    tree = Tree(f"[bold cyan]{port}[/bold cyan] boards")
-    for base in sorted(groups):
-        entries = groups[base]
-        if len(entries) == 1 and not entries[0][1]:
-            # No variants — show board directly under root
-            tree.add(f"[green]{base}[/green]")
-        else:
-            branch = tree.add(f"[green]{base}[/green]")
-            for full_id, var in sorted(entries, key=lambda x: x[1]):
-                label = f"[yellow]{var}[/yellow]" if var else "[dim](base)[/dim]"
-                branch.add(f"{full_id}  {label}")
-
-    console.print(tree)

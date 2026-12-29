@@ -12,7 +12,7 @@ activators alongside their flash backend.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from mpflash.logger import log
@@ -106,11 +106,3 @@ def resolve_methods(
         else:
             log.debug(f"Skipping unknown bootloader activator: {name!r}")
     return result
-
-
-def iter_activators_for(names: Iterable[str]) -> Iterable[BootloaderActivator]:
-    """Yield activator instances for each name (skipping unknown names)."""
-    for name in names:
-        activator = get_activator(name)
-        if activator is not None:
-            yield activator
