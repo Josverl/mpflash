@@ -2,6 +2,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+from mpremoteboard import MPRemoteBoardError
 
 from mpflash.common import BootloaderMethod, FlashMethod
 from mpflash.db.models import Firmware
@@ -270,6 +271,24 @@ def test_flash_tasks_custom_firmware(mock_config, mock_flash_mcu, mocker):
     assert board.toml["description"] == "Custom firmware"
     assert board.toml["mpflash"]["board_id"] == "ESP32_GENERIC"
     assert board.toml["mpflash"]["custom_id"] == "custom_123"
+
+
+@patch("mpflash.flash.flash_mcu")
+@patch("mpflash.flash.config")
+def test_flash_tasks_board_info_write_error(mock_config, mock_flash_mcu, mocker):
+    """A failed board_info.toml write surfaces as an MPFlashError."""
+    mock_config.firmware_folder = Path("/test/firmware")
+    mock_flash_mcu.return_value = MagicMock()
+
+    board = MPFRemoteBoard("COM1")
+    board.board_id = "ESP32_GENERIC"
+    mocker.patch.object(board, "get_board_info_toml")
+    mocker.patch.object(board, "set_board_info_toml", side_effect=MPRemoteBoardError("read-only filesystem"))
+    board.toml = {}
+    fw = Firmware(board_id="ESP32_GENERIC", version="1.23.0", port="esp32", firmware_file="custom.bin", custom=True)
+
+    with patch("pathlib.Path.exists", return_value=True), pytest.raises(MPFlashError, match="read-only filesystem"):
+        flash_tasks([FlashTask(board=board, firmware=fw)], erase=False, bootloader=BootloaderMethod.AUTO)
 
 
 @patch("mpflash.flash.flash_mcu")

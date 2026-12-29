@@ -211,6 +211,22 @@ def test_kitprog_unreadable_without_sysfs(tmp_path):
 # ---------------------------------------------------------------------------
 
 
+def test_extract_without_data_filter(tmp_path, monkeypatch):
+    """Python releases without tarfile.data_filter can still install OpenOCD."""
+    archive = tmp_path / "openocd.tar.gz"
+    with tarfile.open(archive, "w:gz") as tf:
+        info = tarfile.TarInfo("bin/openocd")
+        info.size = 3
+        tf.addfile(info, io.BytesIO(b"exe"))
+    # hide data_filter from the module under test only; tarfile itself needs it on 3.14
+    monkeypatch.setattr(download, "tarfile", SimpleNamespace(open=tarfile.open))
+    dest = tmp_path / "out"
+
+    download._extract(archive, dest)
+
+    assert (dest / "bin" / "openocd").read_bytes() == b"exe"
+
+
 def test_extracted_package_finds_files(package_zip):
     with ocd_flash.extracted_package(package_zip) as package:
         assert package.hex_file.read_text().startswith(":00000001FF")

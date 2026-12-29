@@ -207,6 +207,14 @@ def test_format_filesystem_success(mocker):
     assert m_run.call_args.kwargs["soft_reset"] is True
 
 
+def test_format_filesystem_wraps_run_errors(mocker):
+    board = _fakeboard(port="rp2")
+    mocker.patch.object(board, "run_command", side_effect=TimeoutError("no response"))
+
+    with pytest.raises(MPFlashError, match="no response"):
+        format_filesystem(board)
+
+
 def test_format_filesystem_device_error_raises(mocker):
     board = _fakeboard(port="rp2")
     mocker.patch.object(board, "run_command", return_value=(0, ["FORMAT: no filesystem block device found\n"]))
