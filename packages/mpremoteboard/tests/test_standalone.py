@@ -109,19 +109,26 @@ def test_direct_toml_read_does_not_change_board_id(method_name: str, monkeypatch
     assert board.board_id == "RPI_PICO"
 
 
-def test_raw_probe_runs_in_private_namespace(monkeypatch: pytest.MonkeyPatch, tmp_path):
+def test_raw_probe_runs_in_private_namespace(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]):
     board = mpremoteboard.MPRemoteBoard("COM42")
     probe_paths: list[str] = []
+    namespace: dict = {}
 
     def fake_run(command: list[str], timeout: int, log_errors: bool, no_info: bool, **kwargs) -> tuple[int, list[str]]:
+        if command[-2] != "run":
+            return 1, []
         probe_paths.append(command[-1])
-        assert Path(command[-1]).read_text().startswith("exec(")
-        return 1, []
+        source = Path(command[-1]).read_text()
+        # exec("<source>") needs one huge allocation, which fails on small heaps (ESP8266)
+        assert not source.startswith("exec(")
+        exec(source, namespace)  # noqa: S102 - run the generated device script on the host.
+        return 0, capsys.readouterr().out.splitlines()
 
     monkeypatch.setattr(board, "_run", fake_run)
-    with pytest.raises(ConnectionError):
-        board.get_mcu_info()
+    board.get_mcu_info()
 
+    assert board.connected
+    assert set(namespace) == {"__builtins__"}
     assert len(probe_paths) == 1
     assert not Path(probe_paths[0]).exists()
 

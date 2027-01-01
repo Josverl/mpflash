@@ -7,6 +7,7 @@ import os
 import re
 import sys
 import tempfile
+import textwrap
 import time
 import warnings
 from collections.abc import Callable
@@ -36,6 +37,8 @@ ERROR = -1
 ON_WSL2: bool = (sys.platform == "linux" and Path("/proc/version").exists() and "microsoft" in Path("/proc/version").read_text().lower())
 
 DEFAULT_TIMEOUT = 4 if ON_WSL2 else 2
+# Compiling the info probe on a slow board (ESP8266) takes longer than other commands.
+PROBE_TIMEOUT = 5
 _T = TypeVar("_T")
 ###############################################################################################
 
@@ -277,7 +280,7 @@ class MPRemoteBoard:
 
     def get_mcu_info(
         self,
-        timeout: int = DEFAULT_TIMEOUT,
+        timeout: int = PROBE_TIMEOUT,
         *,
         log_errors: bool = True,
         soft_reset: bool | _UnsetType = _UNSET,
@@ -287,7 +290,7 @@ class MPRemoteBoard:
         Get MCU information from the connected board.
 
         Parameters:
-        - timeout (int): The timeout value in seconds. Default is 2.
+        - timeout (int): The timeout value in seconds. Default is 5.
         - log_errors (bool): Whether to log command stderr/error output.
         - soft_reset (bool): Reset the interpreter before probing. Default False.
         - resume (bool | None): Deprecated; use soft_reset instead.
@@ -309,7 +312,7 @@ class MPRemoteBoard:
 
     def get_mcu_info_once(
         self,
-        timeout: int = DEFAULT_TIMEOUT,
+        timeout: int = PROBE_TIMEOUT,
         *,
         log_errors: bool = True,
         soft_reset: bool = False,
@@ -335,9 +338,11 @@ class MPRemoteBoard:
         """Probe firmware metadata once, then read board metadata using ``read_toml``."""
         probe_path: Path | None = None
         try:
-            probe_code = (HERE / "mpy_fw_info.py").read_text()
+            # Wrap in a function to keep the board's globals clean.
+            # Not exec("<source>"): small heaps (ESP8266) cannot hold the source as one string.
+            probe_code = textwrap.indent((HERE / "mpy_fw_info.py").read_text(), "    ")
             with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False) as wrapper:
-                wrapper.write(f"exec({probe_code!r}, {{}})\n")
+                wrapper.write(f"def _mpf_probe():\n{probe_code}\n_mpf_probe()\ndel _mpf_probe\n")
                 probe_path = Path(wrapper.name)
             rc, result = run_command(
                 ["run", str(probe_path)],
