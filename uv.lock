@@ -1377,7 +1377,7 @@ requires-dist = [
     { name = "mock", marker = "extra == 'test'", specifier = ">=4.0.3,<6.0.0" },
     { name = "mpbuild", marker = "python_full_version >= '3.12' and extra == 'build'", specifier = ">=1.0.0" },
     { name = "mpbuild", marker = "python_full_version < '3.12' and extra == 'build'", specifier = ">=0.5.0,<1.0.0" },
-    { name = "mpremote", specifier = ">=1.30.0rc0.post101,<1.31" },
+    { name = "mpremote", specifier = ">=1.30.0" },
     { name = "mpremoteboard", editable = "packages/mpremoteboard" },
     { name = "packaging", specifier = ">=24.2" },
     { name = "peewee", specifier = ">=4.0.3" },
@@ -1423,15 +1423,15 @@ dev = [
 
 [[package]]
 name = "mpremote"
-version = "1.30.0rc0.post101"
+version = "1.30.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "platformdirs" },
     { name = "pyserial" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/62/91/1495ced5e9509af405a13a8368dc95646d8f72dcba6093565d815b99cc77/mpremote-1.30.0rc0.post101.tar.gz", hash = "sha256:4e048bb58a01724bdc9ad777129dd027442b6e1978f9113f46c70cf9de11eafb", size = 34180, upload-time = "2026-10-01T02:40:35.269Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/78/90/e0bd7fa7506b2481eb507e7021dceee200b7ccc960a95a5e1ced259f6e70/mpremote-1.30.0.tar.gz", hash = "sha256:15a7b8147aea849156a20bca766ea0ac85aeea6f0b474f694f8afc53b2b610cd", size = 34181, upload-time = "2026-12-31T06:05:48.32Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1a/f1/3b39c53d65e42f10b3da9ce9adc89b47f220123c1400f56161c36ce689ae/mpremote-1.30.0rc0.post101-py3-none-any.whl", hash = "sha256:1e3dd137d020c3f64a21b12aa53f0091ba4bb09f23e536315551f6a3fa21f5c1", size = 39175, upload-time = "2026-10-01T02:40:33.632Z" },
+    { url = "https://files.pythonhosted.org/packages/59/32/e0a691414441fc72a692688a7dc01ecbced0abc5fff7fa14523e3a27d50b/mpremote-1.30.0-py3-none-any.whl", hash = "sha256:a0975301f9430405b5bcace0dfb45afd900e1375ae98a6494f8b2bb66caee085", size = 39071, upload-time = "2026-12-31T06:05:46.87Z" },
 ]
 
 [[package]]
