@@ -1,6 +1,6 @@
 [project]
 name = "mpremoteboard"
-version = "1.29.0"
+version = "1.30.0"
 description = "Lightweight board and runner API for MicroPython mpremote"
 readme = "README.md"
 requires-python = ">=3.10"
