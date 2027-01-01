@@ -5,7 +5,7 @@
 
 [project]
 name = "mpflash"
-version = "1.30.0"
+version = "1.30.1"
 description = "Flash and download tool for MicroPython firmwares"
 authors = [
     {name = "Jos Verlinde", email = "jos_verlinde@hotmail.com"}
@@ -40,7 +40,7 @@ dependencies = [
     "pywin32>=310; sys_platform == 'win32'",
     "loguru>=0.7.2",
     "mpremote>=1.30.0",
-    "mpremoteboard>=1.29.0",
+    "mpremoteboard>=1.30.0",
     "packaging>=24.2",
     "platformdirs>=4.2.0",
     "psutil>=7.0.0,<8.0.0",
